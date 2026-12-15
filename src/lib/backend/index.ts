@@ -28,6 +28,7 @@ export const backend: Backend = convexUrl
       saveCategory: unavailable,
       createStockDoc: unavailable,
       cancelStockDoc: unavailable,
+      saveSettings: unavailable,
       listPeople: unavailable,
       createUser: unavailable,
       updateUser: unavailable,

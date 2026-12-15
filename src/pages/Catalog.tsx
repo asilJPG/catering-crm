@@ -9,6 +9,7 @@ import {IconButton} from '@astryxdesign/core/IconButton';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {NumberInput} from '@astryxdesign/core/NumberInput';
 import {Selector} from '@astryxdesign/core/Selector';
+import {Switch} from '@astryxdesign/core/Switch';
 import {Tab, TabList} from '@astryxdesign/core/TabList';
 import {Table, pixel, proportional} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
@@ -37,9 +38,18 @@ import {
   todayISO,
 } from '../lib/format';
 import {fileToDataUrl} from '../lib/image';
+import {MENU_TYPES, MENU_TYPE_LABEL, fitsMenu, sortCategories} from '../lib/menu';
 import {useStore} from '../lib/store';
 import {visualFor} from '../lib/visual';
-import type {CatalogItem, ItemKind} from '../lib/types';
+import type {CatalogItem, ItemKind, MenuType} from '../lib/types';
+
+/** В каких меню блюдо — подпись для таблицы. */
+function menusLabel(item: CatalogItem): string {
+  const types = MENU_TYPES.filter(type => fitsMenu(item, type));
+  return types.length === MENU_TYPES.length
+    ? 'Банкет и фуршет'
+    : types.map(type => MENU_TYPE_LABEL[type]).join(', ');
+}
 
 const hasStock = (kind: ItemKind) => kind === 'furniture' || kind === 'equipment';
 
@@ -59,7 +69,7 @@ const SECTIONS: Record<CatalogSection, {title: string; subtitle: string; kinds: 
 
 export default function Catalog({section}: {section: CatalogSection}) {
   const config = SECTIONS[section];
-  const {catalog, reservations, saveCatalogItem, removeCatalogItem} = useStore();
+  const {catalog, reservations, settings, saveCatalogItem, removeCatalogItem} = useStore();
   const today = todayISO();
   const {can} = useCurrentUser();
   const [tab, setTab] = useState<ItemKind | 'kits'>(config.kinds[0] ?? 'kits');
@@ -69,6 +79,18 @@ export default function Catalog({section}: {section: CatalogSection}) {
   const [toRemove, setToRemove] = useState<CatalogItem | null>(null);
 
   const needle = query.trim().toLowerCase();
+  // Блюда идут в порядке подачи из настроек, остальное — по алфавиту категорий.
+  const servingOrder =
+    kind === 'dish'
+      ? sortCategories(
+          catalog.filter(item => item.kind === 'dish').map(item => item.category),
+          settings.dishCategoryOrder,
+        )
+      : [];
+  const categoryRank = (category: string) => {
+    const index = servingOrder.indexOf(category);
+    return index === -1 ? 0 : index;
+  };
   const visible = catalog
     .filter(item => item.kind === kind)
     .filter(
@@ -79,6 +101,7 @@ export default function Catalog({section}: {section: CatalogSection}) {
     )
     .sort(
       (a, b) =>
+        categoryRank(a.category) - categoryRank(b.category) ||
         a.category.localeCompare(b.category, 'ru') ||
         a.name.localeCompare(b.name, 'ru'),
     );
@@ -140,6 +163,16 @@ export default function Catalog({section}: {section: CatalogSection}) {
       ),
     },
     {key: 'category', header: 'Категория', width: proportional(2, {minWidth: 160})},
+    ...(kind === 'dish'
+      ? [
+          {
+            key: 'menus',
+            header: 'Меню',
+            width: pixel(160),
+            renderCell: item => menusLabel(item),
+          } satisfies TableColumn<CatalogItem>,
+        ]
+      : []),
     {key: 'unit', header: 'Ед.', width: pixel(90)},
     {
       key: 'price',
@@ -341,6 +374,28 @@ export default function Catalog({section}: {section: CatalogSection}) {
               value={draft.category}
               onChange={category => patch({category})}
             />
+            {draft.kind === 'dish' ? (
+              <VStack gap={2}>
+                <Text type="label">В каком меню</Text>
+                {MENU_TYPES.map(type => (
+                  <Switch
+                    key={type}
+                    label={MENU_TYPE_LABEL[type]}
+                    value={fitsMenu(draft, type)}
+                    onChange={isOn => {
+                      const next: MenuType[] = MENU_TYPES.filter(other =>
+                        other === type ? isOn : fitsMenu(draft, other),
+                      );
+                      // Хотя бы одно меню: блюдо без меню нигде бы не показалось.
+                      if (next.length > 0) patch({menus: next});
+                    }}
+                  />
+                ))}
+                <Text type="supporting" color="secondary">
+                  При выборе «Банкет» или «Фуршет» в мероприятии показываются только блюда этого меню.
+                </Text>
+              </VStack>
+            ) : null}
             <HStack gap={3}>
               <NumberInput
                 label="Цена"

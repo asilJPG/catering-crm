@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useState} from 'react';
+import {useCallback, useEffect, useMemo, useState} from 'react';
 import {useNavigate, useParams, useSearchParams} from 'react-router-dom';
 import {Banner} from '@astryxdesign/core/Banner';
 import {Button} from '@astryxdesign/core/Button';
@@ -10,6 +10,7 @@ import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {Grid} from '@astryxdesign/core/Grid';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {NumberInput} from '@astryxdesign/core/NumberInput';
+import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Stack, StackItem} from '@astryxdesign/core/Stack';
 import {useMediaQuery} from '@astryxdesign/core/hooks';
@@ -23,6 +24,14 @@ import {MagnifyingGlassIcon} from '@heroicons/react/24/outline';
 import {FormDialog} from '../components/FormDialog';
 import {ItemGallery} from '../components/ItemGallery';
 import {PageFrame} from '../components/PageFrame';
+import {StaffNeeds} from '../components/StaffNeeds';
+import {
+  MENU_TYPES,
+  MENU_TYPE_LABEL,
+  fitsMenu,
+  menuTypeOf,
+  sortLinesForServing,
+} from '../lib/menu';
 import {
   FORMAT_LABEL,
   FORMAT_OPTIONS,
@@ -48,6 +57,7 @@ import type {
   EventFormat,
   Kit,
   ItemKind,
+  MenuType,
 } from '../lib/types';
 import {ClientFields} from './Clients';
 
@@ -233,7 +243,7 @@ export default function EventWizard() {
   const isWide = useMediaQuery('(min-width: 1280px)');
   const navigate = useNavigate();
   const {user} = useCurrentUser();
-  const {events, reservations, orders, clients, catalog, kits, saveEvent, saveClient} =
+  const {events, reservations, orders, clients, catalog, kits, settings, saveEvent, saveClient} =
     useStore();
 
   const existing = events.find(event => event.id === eventId);
@@ -325,6 +335,25 @@ export default function EventWizard() {
       return {...prev, lines: safe > 0 ? [...rest, {itemId, qty: safe}] : rest};
     });
 
+  /** Ставит сразу несколько позиций (например, рассчитанный персонал). */
+  const setQuantities = (changes: {itemId: string; qty: number}[]) =>
+    setForm(prev => {
+      const amounts = new Map(prev.lines.map(line => [line.itemId, line.qty]));
+      for (const change of changes) amounts.set(change.itemId, Math.max(0, Math.round(change.qty)));
+      return {
+        ...prev,
+        lines: [...amounts]
+          .filter(([, amount]) => amount > 0)
+          .map(([itemId, amount]) => ({itemId, qty: amount})),
+      };
+    });
+
+  const menuType = menuTypeOf(form);
+  const isInMenu = useCallback(
+    (item: CatalogItem) => fitsMenu(item, menuType),
+    [menuType],
+  );
+
   const available = (item: CatalogItem) =>
     item.stock === null
       ? null
@@ -377,13 +406,22 @@ export default function EventWizard() {
   const countFor = (kind: ItemKind) =>
     form.lines.filter(line => byId.get(line.itemId)?.kind === kind).length;
 
-  const dishLines = form.lines.filter(line => byId.get(line.itemId)?.kind === 'dish');
+  const dishLines = sortLinesForServing(
+    form.lines.filter(line => byId.get(line.itemId)?.kind === 'dish'),
+    byId,
+    settings.dishCategoryOrder,
+  );
+  /** Блюда в смете, которых нет в выбранном меню (выбрали до смены банкет/фуршет). */
+  const offMenu = dishLines.filter(line => {
+    const item = byId.get(line.itemId);
+    return item ? !fitsMenu(item, menuType) : false;
+  });
   const summary = (
     <Card width={isWide ? 320 : '100%'}>
           <VStack gap={3}>
             <Heading level={3}>Смета</Heading>
             <Text type="supporting" color="secondary">
-              {form.guests} гостей · {FORMAT_LABEL[form.format]}
+              {form.guests} гостей · {FORMAT_LABEL[form.format]} · меню: {MENU_TYPE_LABEL[menuType].toLowerCase()}
             </Text>
             {KIND_ORDER.map(kind => (
               <SummaryRow
@@ -579,6 +617,46 @@ export default function EventWizard() {
             {STEPS.map(entry =>
               entry.kind ? (
                 <div key={entry.kind} hidden={current.kind !== entry.kind}>
+                  <VStack gap={4}>
+                  {entry.kind === 'dish' ? (
+                    <Card>
+                      <VStack gap={3}>
+                        <Heading level={3}>Для чего меню?</Heading>
+                        <SegmentedControl
+                          label="Тип меню"
+                          value={menuType}
+                          onChange={value => patch({menuType: value as MenuType})}>
+                          {MENU_TYPES.map(type => (
+                            <SegmentedControlItem
+                              key={type}
+                              value={type}
+                              label={MENU_TYPE_LABEL[type]}
+                            />
+                          ))}
+                        </SegmentedControl>
+                        <Text type="supporting" color="secondary">
+                          Показываются блюда для меню «{MENU_TYPE_LABEL[menuType]}» в порядке подачи.
+                          Блюда без отметки видны в обоих меню — отметить можно в каталоге.
+                        </Text>
+                        {offMenu.length > 0 ? (
+                          <Banner
+                            status="warning"
+                            title={`В смете есть блюда не из меню «${MENU_TYPE_LABEL[menuType]}»`}
+                            description={offMenu
+                              .map(line => byId.get(line.itemId)?.name ?? '')
+                              .join(', ')}
+                          />
+                        ) : null}
+                      </VStack>
+                    </Card>
+                  ) : null}
+                  {entry.kind === 'service' ? (
+                    <StaffNeeds
+                      guests={form.guests}
+                      lines={form.lines}
+                      onApply={setQuantities}
+                    />
+                  ) : null}
                   {entry.kind === 'service' ? (
                     <ItemPicker
                       kind={entry.kind}
@@ -603,8 +681,13 @@ export default function EventWizard() {
                       kits={entry.kind === 'furniture' ? kits : undefined}
                       kitQuantities={kitQuantities}
                       onKitChange={setKitQty}
+                      categoryOrder={
+                        entry.kind === 'dish' ? settings.dishCategoryOrder : undefined
+                      }
+                      isShown={entry.kind === 'dish' ? isInMenu : undefined}
                     />
                   )}
+                  </VStack>
                 </div>
               ) : null,
             )}
@@ -653,10 +736,12 @@ export default function EventWizard() {
                     </Grid>
                   </VStack>
                 </Card>
+                <StaffNeeds guests={form.guests} lines={form.lines} onApply={setQuantities} />
                 {KIND_ORDER.map(kind => {
-                  const lines = form.lines.filter(
-                    line => byId.get(line.itemId)?.kind === kind,
-                  );
+                  const lines =
+                    kind === 'dish'
+                      ? dishLines
+                      : form.lines.filter(line => byId.get(line.itemId)?.kind === kind);
                   if (lines.length === 0) return null;
                   return (
                     <Card key={kind}>

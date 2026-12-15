@@ -13,7 +13,9 @@ import {Spinner} from '@astryxdesign/core/Spinner';
 import {useCurrentUser} from './auth';
 import {backend, type Collection} from './backend';
 import {reservationsFromEvents} from './format';
+import {normalizeSettings} from './menu';
 import type {
+  AppSettings,
   AppUser,
   CatalogItem,
   CateringEvent,
@@ -38,6 +40,10 @@ type Store = Database & {
   people: AppUser[];
   /** Занятость склада всеми подтверждёнными мероприятиями, включая чужие. */
   reservations: Reservation[];
+  /** Персонал по числу гостей и порядок подачи меню (по умолчанию, пока не сохранены). */
+  settings: AppSettings;
+  /** Сохраняет настройки на сервере; промис отклоняется с понятным текстом ошибки. */
+  saveSettings: (row: AppSettings) => Promise<void>;
   syncError: string | null;
   dismissSyncError: () => void;
   saveCatalogItem: (item: CatalogItem) => void;
@@ -101,6 +107,7 @@ export function StoreProvider({children}: {children: ReactNode}) {
   const [people, setPeople] = useState<AppUser[]>([]);
   const [extraReservations, setExtraReservations] = useState<Reservation[]>([]);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [settings, setSettings] = useState<AppSettings>(() => normalizeSettings(null));
 
   const synced = useRef<Database | null>(null);
   const queue = useRef<Promise<void>>(Promise.resolve());
@@ -124,6 +131,7 @@ export function StoreProvider({children}: {children: ReactNode}) {
     setDb(snapshot.db);
     setExtraReservations(snapshot.reservations);
     setPeople(snapshot.people);
+    setSettings(normalizeSettings(snapshot.settings));
   }, []);
 
   const refreshAll = useCallback(async () => {
@@ -310,6 +318,14 @@ export function StoreProvider({children}: {children: ReactNode}) {
     [serverCall],
   );
 
+  const saveSettings = useCallback(
+    (row: AppSettings) => {
+      setSettings(row);
+      return serverCall(() => backend.saveSettings(row));
+    },
+    [serverCall],
+  );
+
   const saveOrder = useCallback(
     (order: Order) => update(prev => ({...prev, orders: upsert(prev.orders, order)})),
     [update],
@@ -339,6 +355,8 @@ export function StoreProvider({children}: {children: ReactNode}) {
         ...extraReservations.filter(entry => !known.has(entry.eventId)),
         ...reservationsFromEvents(db.events),
       ],
+      settings,
+      saveSettings,
       syncError,
       dismissSyncError: () => setSyncError(null),
       saveCatalogItem,
@@ -371,6 +389,8 @@ export function StoreProvider({children}: {children: ReactNode}) {
     user.id,
     people,
     extraReservations,
+    settings,
+    saveSettings,
     syncError,
     saveCatalogItem,
     removeCatalogItem,

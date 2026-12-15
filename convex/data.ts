@@ -17,10 +17,14 @@ import {
   kitFields,
   orderFields,
   returnActV,
+  settingsFields,
 } from './validators';
 import {isReserving, reservationsFromEvents, shortagesFor} from '../src/lib/format';
 import {createSeed} from '../src/lib/seed';
 import type {CatalogItem, CateringEvent} from '../src/lib/types';
+
+/** Настройки CRM лежат одной строкой. */
+const SETTINGS_ID = 'main';
 
 // Все правила доступа и проверки склада выполняются здесь, на сервере: интерфейс только отражает их.
 
@@ -33,7 +37,7 @@ export const snapshot = query({
   handler: async (ctx, {token}) => {
     const user = await requireUser(ctx, token);
     const privileged = isPrivileged(user);
-    const [catalog, kits, clients, orders, allEvents, users, finance, financeCategories, stockDocs] =
+    const [catalog, kits, clients, orders, allEvents, users, finance, financeCategories, stockDocs, settings] =
       await Promise.all([
         ctx.db.query('catalog').order('desc').collect(),
         ctx.db.query('kits').order('desc').collect(),
@@ -45,6 +49,10 @@ export const snapshot = query({
         privileged ? ctx.db.query('finance').order('desc').collect() : [],
         privileged ? ctx.db.query('financeCategories').collect() : [],
         privileged ? ctx.db.query('stockDocs').order('desc').collect() : [],
+        ctx.db
+          .query('settings')
+          .withIndex('by_appId', q => q.eq('id', SETTINGS_ID))
+          .unique(),
       ]);
     const visible =
       user.role === 'manager'
@@ -63,7 +71,30 @@ export const snapshot = query({
       },
       reservations: reservationsFromEvents(allEvents.map(strip) as unknown as CateringEvent[]),
       people: users.map(toAppUser),
+      settings: settings ? strip(settings) : null,
     };
+  },
+});
+
+// ── Настройки: персонал по числу гостей и порядок подачи меню. Видят все, меняет директор и администратор ──
+
+
+export const saveSettings = mutation({
+  args: {token: v.string(), row: v.object(settingsFields)},
+  handler: async (ctx, {token, row}) => {
+    requirePrivileged(await requireUser(ctx, token));
+    for (const rule of row.staff) {
+      if (!rule.name.trim()) throw new ConvexError('У должности должно быть название');
+      if (!(rule.perGuests >= 1)) throw new ConvexError('«На сколько гостей» — минимум 1');
+      if (!(rule.min >= 0)) throw new ConvexError('Минимум людей не может быть меньше нуля');
+    }
+    const next = {...row, id: SETTINGS_ID};
+    const existing = await ctx.db
+      .query('settings')
+      .withIndex('by_appId', q => q.eq('id', SETTINGS_ID))
+      .unique();
+    if (existing) await ctx.db.replace(existing._id, next);
+    else await ctx.db.insert('settings', next);
   },
 });
 

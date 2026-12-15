@@ -34,6 +34,8 @@ export const orderStatus = v.union(
   v.literal('rejected'),
 );
 
+export const menuType = v.union(v.literal('banquet'), v.literal('furshet'));
+
 export const role = v.union(v.literal('admin'), v.literal('director'), v.literal('manager'));
 /** Роли, которые администратор может выдавать (в том числе роль администратора). */
 export const assignableRole = role;
@@ -51,6 +53,8 @@ export const catalogFields = {
   price: v.number(),
   /** Число для мебели и посуды, null для блюд и услуг. */
   stock: v.union(v.number(), v.null()),
+  /** Только для блюд: банкет, фуршет; пусто — в обоих меню. */
+  menus: v.optional(v.array(menuType)),
 };
 
 export const kitFields = {
@@ -94,6 +98,7 @@ export const eventFields = {
   endTime: v.string(),
   venue: v.string(),
   guests: v.number(),
+  menuType: v.optional(menuType),
   status: eventStatus,
   lines: v.array(qtyLine),
   discount: v.number(),
@@ -197,3 +202,19 @@ export const newStockDocV = v.object({
   comment: v.string(),
   method: paymentMethod,
 });
+
+// ── Настройки: персонал по числу гостей и порядок подачи меню (одна строка, id = 'main') ──
+
+export const staffRuleV = v.object({
+  id: v.string(),
+  name: v.string(),
+  perGuests: v.number(),
+  min: v.number(),
+  itemId: v.optional(v.string()),
+});
+
+export const settingsFields = {
+  id: v.string(),
+  staff: v.array(staffRuleV),
+  dishCategoryOrder: v.array(v.string()),
+};

@@ -26,6 +26,7 @@ import {Spinner} from '@astryxdesign/core/Spinner';
 import type {IconType} from '@astryxdesign/core/Icon';
 import {ayyomTheme} from './theme/ayyom';
 import {
+  AdjustmentsHorizontalIcon,
   ArchiveBoxIcon,
   ArrowDownTrayIcon,
   ArrowRightStartOnRectangleIcon,
@@ -62,6 +63,7 @@ import Events from './pages/Events';
 import EventDetail from './pages/EventDetail';
 import EventWizard from './pages/EventWizard';
 import Catalog from './pages/Catalog';
+import MenuSettings from './pages/MenuSettings';
 import Clients from './pages/Clients';
 import Categories from './pages/finance/Categories';
 import FinanceReport from './pages/finance/Report';
@@ -169,6 +171,7 @@ function Navigation() {
         {item('Мебель и посуда', CubeIcon, '/catalog/rental')}
         {item('Персонал и услуги', UserGroupIcon, '/catalog/services')}
         {item('Комплекты', Squares2X2Icon, '/catalog/kits')}
+        {item('Персонал и порядок меню', AdjustmentsHorizontalIcon, '/settings/menu')}
       </SideNavSection>
 
       {can.manageUsers ? (
@@ -225,6 +228,7 @@ function Shell() {
               <Route path="/catalog/rental" element={<Catalog key="rental" section="rental" />} />
               <Route path="/catalog/services" element={<Catalog key="services" section="services" />} />
               <Route path="/catalog/kits" element={<Catalog key="kits" section="kits" />} />
+              <Route path="/settings/menu" element={<MenuSettings />} />
               <Route path="/stock" element={<StockBalance />} />
               <Route path="/stock/receipts" element={allowed(can.manageStock, <StockDocs key="receipt" kind="receipt" />)} />
               <Route path="/stock/writeoffs" element={allowed(can.manageStock, <StockDocs key="writeoff" kind="writeoff" />)} />

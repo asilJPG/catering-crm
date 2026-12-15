@@ -9,6 +9,7 @@ import {
   financeFields,
   orderFields,
   role,
+  settingsFields,
   stockDocFields,
 } from './validators';
 
@@ -21,6 +22,8 @@ export default defineSchema({
     .index('by_appId', ['id'])
     .index('by_createdBy', ['createdBy']),
   orders: defineTable(orderFields).index('by_appId', ['id']),
+  /** Настройки CRM: персонал по числу гостей и порядок блюд. */
+  settings: defineTable(settingsFields).index('by_appId', ['id']),
 
   // ── Учёт ──
   financeCategories: defineTable(financeCategoryFields).index('by_appId', ['id']),

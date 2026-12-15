@@ -38,6 +38,8 @@ import {useStore} from '../lib/store';
 import {useCurrentUser} from '../lib/auth';
 import type {EventStatus, MoneyKind} from '../lib/types';
 import {OperationDialog} from '../components/OperationDialog';
+import {StaffNeeds} from '../components/StaffNeeds';
+import {MENU_TYPE_LABEL, menuTypeOf, sortLinesForServing} from '../lib/menu';
 
 type Row = {
   id: string;
@@ -106,6 +108,7 @@ export default function EventDetail() {
     catalog,
     finance,
     financeCategories,
+    settings,
     setEventStatus,
     removeEvent,
     saveReturnAct,
@@ -158,7 +161,7 @@ export default function EventDetail() {
     : 0;
 
   const rowsFor = (kind: (typeof KIND_ORDER)[number]): Row[] =>
-    event.lines.flatMap(line => {
+    sortLinesForServing(event.lines, byId, settings.dishCategoryOrder).flatMap(line => {
       const item = byId.get(line.itemId);
       if (!item || item.kind !== kind) return [];
       return [
@@ -249,6 +252,7 @@ export default function EventDetail() {
                 {event.venue || '—'}
               </MetadataListItem>
               <MetadataListItem label="Гостей">{event.guests}</MetadataListItem>
+              <MetadataListItem label="Меню">{MENU_TYPE_LABEL[menuTypeOf(event)]}</MetadataListItem>
               <MetadataListItem label="Заметки">
                 {event.notes || '—'}
               </MetadataListItem>
@@ -417,6 +421,8 @@ export default function EventDetail() {
           }}
         />
       ) : null}
+
+      <StaffNeeds guests={event.guests} lines={event.lines} />
 
       {event.lines.length === 0 ? (
         <Card>

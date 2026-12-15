@@ -16,6 +16,7 @@ import {
   formatDate,
   money,
 } from '../lib/format';
+import {sortLinesForServing} from '../lib/menu';
 import {useStore} from '../lib/store';
 
 type Row = {id: string; name: string; qty: string; price: string; sum: string};
@@ -43,7 +44,7 @@ function Line({label, value, isStrong}: {label: string; value: string; isStrong?
 /** Смета на отдельной странице без меню: «Сохранить PDF» открывает печать, где выбирается PDF. */
 export default function Estimate() {
   const {eventId} = useParams();
-  const {events, clients, catalog, people, finance} = useStore();
+  const {events, clients, catalog, people, finance, settings} = useStore();
   const event = events.find(entry => entry.id === eventId);
 
   if (!event) {
@@ -118,7 +119,11 @@ export default function Estimate() {
           </VStack>
 
           {KIND_ORDER.map(kind => {
-            const rows: Row[] = event.lines.flatMap(line => {
+            const rows: Row[] = sortLinesForServing(
+              event.lines,
+              byId,
+              settings.dishCategoryOrder,
+            ).flatMap(line => {
               const item = byId.get(line.itemId);
               if (!item || item.kind !== kind) return [];
               return [

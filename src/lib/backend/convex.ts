@@ -2,6 +2,7 @@ import {ConvexClient} from 'convex/browser';
 import {ConvexError} from 'convex/values';
 import {api} from '../../../convex/_generated/api';
 import type {
+  AppSettings,
   AppUser,
   FinanceCategory,
   NewFinanceOperation,
@@ -166,6 +167,15 @@ export function createConvexBackend(url: string): Backend {
 
     async cancelStockDoc(id: string) {
       await run(client.mutation(api.accounting.cancelStockDoc, {token: token(), id}));
+    },
+
+    async saveSettings(row: AppSettings) {
+      await run(
+        client.mutation(api.data.saveSettings, {
+          token: token(),
+          row: clean({id: 'main', ...row}),
+        }),
+      );
     },
 
     async listPeople() {

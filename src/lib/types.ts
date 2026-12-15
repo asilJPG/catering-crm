@@ -1,5 +1,8 @@
 export type ItemKind = 'dish' | 'furniture' | 'equipment' | 'service';
 
+/** Для какого меню блюдо: банкет или фуршет. Блюдо без отметки есть в обоих. */
+export type MenuType = 'banquet' | 'furshet';
+
 export type Role = 'admin' | 'director' | 'manager';
 
 export type AppUser = {
@@ -43,6 +46,8 @@ export type CatalogItem = {
   price: number;
   /** Сколько единиц есть на складе. Для блюд и услуг не используется. */
   stock: number | null;
+  /** Только для блюд: в каких меню оно есть. Пусто или не задано — в обоих. */
+  menus?: MenuType[];
 };
 
 export type Client = {
@@ -98,6 +103,8 @@ export type CateringEvent = {
   endTime: string;
   venue: string;
   guests: number;
+  /** Для какого меню подбираются блюда. Не задано — по формату (фуршет, кофе-брейк → фуршет). */
+  menuType?: MenuType;
   status: EventStatus;
   lines: EventLine[];
   discount: number;
@@ -219,4 +226,22 @@ export type NewStockDoc = Pick<
 > & {
   /** Как оплачена закупка (для поступления — уходит в автоматический расход). */
   method: PaymentMethod;
+};
+
+// ── Настройки: персонал по числу гостей и порядок подачи меню ──
+
+/** Правило: одна должность на каждые `perGuests` гостей, но не меньше `min`. */
+export type StaffRule = {
+  id: string;
+  name: string;
+  perGuests: number;
+  min: number;
+  /** Позиция каталога (услуга), которую можно поставить в смету. */
+  itemId?: string;
+};
+
+export type AppSettings = {
+  staff: StaffRule[];
+  /** Порядок категорий блюд — так меню идёт в мероприятии, смете и каталоге. */
+  dishCategoryOrder: string[];
 };

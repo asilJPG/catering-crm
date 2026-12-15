@@ -1,4 +1,5 @@
 import type {
+  AppSettings,
   AppUser,
   Database,
   FinanceCategory,
@@ -32,6 +33,8 @@ export type Snapshot = {
   /** Занятость склада всеми подтверждёнными мероприятиями, включая те, которых пользователь не видит. */
   reservations: Reservation[];
   people: AppUser[];
+  /** Настройки персонала и меню; null — ещё не сохраняли (берутся значения по умолчанию). */
+  settings?: AppSettings | null;
 };
 
 /** Всё, что приложению нужно от хранилища: вход, данные и управление пользователями. */
@@ -56,6 +59,9 @@ export interface Backend {
   saveCategory(row: Pick<FinanceCategory, 'id' | 'kind' | 'name' | 'archived'>): Promise<void>;
   createStockDoc(row: NewStockDoc): Promise<void>;
   cancelStockDoc(id: string): Promise<void>;
+
+  /** Персонал по числу гостей и порядок подачи меню (директор и администратор). */
+  saveSettings(row: AppSettings): Promise<void>;
 
   listPeople(): Promise<AppUser[]>;
   createUser(input: NewUserInput): Promise<void>;

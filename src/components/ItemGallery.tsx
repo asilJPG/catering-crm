@@ -18,6 +18,7 @@ import {
   PlusIcon,
 } from '@heroicons/react/24/outline';
 import {kitPrice, money} from '../lib/format';
+import {sortCategories} from '../lib/menu';
 import {useStore} from '../lib/store';
 import type {CatalogItem, ItemKind, Kit} from '../lib/types';
 import {visualFor} from '../lib/visual';
@@ -239,6 +240,8 @@ export function ItemGallery({
   kits,
   kitQuantities,
   onKitChange,
+  categoryOrder,
+  isShown,
 }: {
   kind: ItemKind;
   title: string;
@@ -251,20 +254,27 @@ export function ItemGallery({
   kits?: Kit[];
   kitQuantities?: Record<string, number>;
   onKitChange?: (kit: Kit, qty: number) => void;
+  /** Порядок категорий (для меню — порядок подачи). Без него — как в каталоге. */
+  categoryOrder?: string[];
+  /** Какие позиции показывать (например, только блюда выбранного меню). */
+  isShown?: (item: CatalogItem) => boolean;
 }) {
   const {catalog} = useStore();
-  const [category, setCategory] = useState('all');
+  const [picked, setCategory] = useState('all');
   const [query, setQuery] = useState('');
   const needle = query.trim().toLowerCase();
 
   const items = useMemo(
-    () => catalog.filter(item => item.kind === kind),
-    [catalog, kind],
+    () => catalog.filter(item => item.kind === kind && (!isShown || isShown(item))),
+    [catalog, kind, isShown],
   );
-  const categories = useMemo(
-    () => [...new Set(items.map(item => item.category))],
-    [items],
-  );
+  const categories = useMemo(() => {
+    const names = [...new Set(items.map(item => item.category))];
+    return categoryOrder ? sortCategories(names, categoryOrder) : names;
+  }, [items, categoryOrder]);
+  // Если выбранной категории больше нет (сменили меню), показываем все.
+  const category =
+    picked === 'all' || picked === 'kits' || categories.includes(picked) ? picked : 'all';
 
   const groups = categories
     .filter(name => category === 'all' || category === name)

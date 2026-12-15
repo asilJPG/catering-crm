@@ -268,3 +268,45 @@ export const loadDemoCatalog = internalMutation({
     return counts;
   },
 });
+
+// ── Заявки с лендинга ──
+
+/** Повод из формы лендинга → формат мероприятия в CRM. Неизвестный повод считаем банкетом. */
+const LANDING_FORMAT: Record<string, 'wedding' | 'banquet' | 'corporate' | 'buffet' | 'coffee_break'> = {
+  'Свадьба': 'wedding',
+  'Банкет / юбилей': 'banquet',
+  'Корпоратив': 'corporate',
+  'Фуршет / презентация': 'buffet',
+  'Кофе-брейк / конференция': 'coffee_break',
+};
+
+/** Вызывается только из HTTP-эндпоинта `/landing/order` (convex/http.ts) после проверки секрета. */
+export const createLandingOrder = internalMutation({
+  args: {
+    occasion: v.string(),
+    date: v.string(),
+    guests: v.number(),
+    name: v.string(),
+    phone: v.string(),
+    comment: v.string(),
+  },
+  handler: async (ctx, a) => {
+    const id = `ord-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const comment = [`Повод: ${a.occasion}`, a.comment].filter(Boolean).join('\n');
+    await ctx.db.insert('orders', {
+      id,
+      contactName: a.name,
+      phone: a.phone,
+      source: 'Сайт',
+      format: LANDING_FORMAT[a.occasion] ?? 'banquet',
+      date: a.date,
+      guests: a.guests,
+      budget: null,
+      comment,
+      status: 'new',
+      eventId: null,
+      createdAt: new Date().toISOString().slice(0, 10),
+    });
+    return id;
+  },
+});

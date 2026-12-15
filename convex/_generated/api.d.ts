@@ -11,6 +11,7 @@
 import type * as auth from "../auth.js";
 import type * as authNode from "../authNode.js";
 import type * as data from "../data.js";
+import type * as http from "../http.js";
 import type * as lib from "../lib.js";
 import type * as validators from "../validators.js";
 
@@ -24,6 +25,7 @@ declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   authNode: typeof authNode;
   data: typeof data;
+  http: typeof http;
   lib: typeof lib;
   validators: typeof validators;
 }>;

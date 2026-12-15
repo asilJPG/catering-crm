@@ -25,9 +25,13 @@ import {
 import {useStore} from '../lib/store';
 import type {PaymentMethod, StockDocKind} from '../lib/types';
 import {FormDialog} from './FormDialog';
+import {NewStockItemDialog} from './NewStockItemDialog';
 
 type ISODate = NonNullable<DateInputProps['value']>;
 type Line = {key: string; itemId: string; qty: number | null; unitCost: number | null};
+
+/** Служебное значение списка: не товар, а команда «создать новый». */
+const NEW_ITEM = '__new_item__';
 
 const WRITEOFF_REASONS = ['Бой', 'Потеря', 'Износ', 'Порча', 'Инвентаризация', 'Другое'];
 
@@ -54,11 +58,23 @@ export function StockDocDialog({
     [catalog],
   );
   const byId = useMemo(() => new Map(stockItems.map(item => [item.id, item])), [stockItems]);
-  const options = stockItems.map(item => ({
+  const itemOptions = stockItems.map(item => ({
     value: item.id,
     label: item.name,
     description: `${item.category} · на складе ${item.stock}`,
   }));
+  // В конце списка прихода — создание нового товара, чтобы не уходить в каталог.
+  const options =
+    kind === 'receipt'
+      ? [
+          ...itemOptions,
+          {
+            value: NEW_ITEM,
+            label: '+ Новый товар',
+            description: 'Если товара ещё нет в каталоге — создать его здесь',
+          },
+        ]
+      : itemOptions;
 
   const [date, setDate] = useState(todayISO());
   const [counterparty, setCounterparty] = useState('');
@@ -68,6 +84,7 @@ export function StockDocDialog({
   const [lines, setLines] = useState<Line[]>([
     {key: newId('l'), itemId: itemId ?? stockItems[0]?.id ?? '', qty: 1, unitCost: kind === 'receipt' ? null : 0},
   ]);
+  const [creatingFor, setCreatingFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
@@ -173,7 +190,9 @@ export function StockDocDialog({
                   hasSearch
                   options={options}
                   value={line.itemId}
-                  onChange={value => setLine(line.key, {itemId: value})}
+                  onChange={value =>
+                    value === NEW_ITEM ? setCreatingFor(line.key) : setLine(line.key, {itemId: value})
+                  }
                 />
               </StackItem>
               <NumberInput
@@ -236,6 +255,15 @@ export function StockDocDialog({
         ) : null}
       </VStack>
       <TextArea label="Комментарий" isOptional value={comment} onChange={setComment} />
+      {creatingFor ? (
+        <NewStockItemDialog
+          onClose={() => setCreatingFor(null)}
+          onCreated={item => {
+            setLine(creatingFor, {itemId: item.id});
+            setCreatingFor(null);
+          }}
+        />
+      ) : null}
     </FormDialog>
   );
 }

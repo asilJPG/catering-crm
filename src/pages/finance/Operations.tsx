@@ -70,8 +70,8 @@ export default function Operations({kind}: {kind: MoneyKind}) {
     sum: postedRows.filter(op => op.method === method).reduce((s, op) => s + op.amount, 0),
   }));
 
-  const title = kind === 'income' ? 'Приходы' : 'Расходы';
-  const noun = kind === 'income' ? 'приход' : 'расход';
+  const title = kind === 'income' ? 'Доходы' : 'Расходы';
+  const noun = kind === 'income' ? 'доход' : 'расход';
 
   const columns: TableColumn<FinanceOperation>[] = [
     {
@@ -87,7 +87,7 @@ export default function Operations({kind}: {kind: MoneyKind}) {
     {key: 'date', header: 'Дата', width: pixel(110), renderCell: op => formatDateShort(op.date)},
     {
       key: 'categoryId',
-      header: 'Статья',
+      header: 'Категория',
       width: proportional(2, {minWidth: 160}),
       renderCell: op => categoryName.get(op.categoryId) ?? '—',
     },
@@ -134,7 +134,7 @@ export default function Operations({kind}: {kind: MoneyKind}) {
         op.status === 'cancelled' ? (
           <Badge variant="neutral" label="Отменён" />
         ) : op.source === 'stock' ? (
-          <Badge variant="info" label="Поступление" />
+          <Badge variant="info" label="Приход товара" />
         ) : null,
     },
     {
@@ -161,7 +161,7 @@ export default function Operations({kind}: {kind: MoneyKind}) {
   ];
 
   const categoryOptions = [
-    {value: ALL, label: 'Все статьи'},
+    {value: ALL, label: 'Все категории'},
     ...financeCategories
       .filter(category => category.kind === kind)
       .map(category => ({value: category.id, label: category.name})),
@@ -196,7 +196,7 @@ export default function Operations({kind}: {kind: MoneyKind}) {
           onChange={setMonth}
         />
         <Selector
-          label="Статья"
+          label="Категория"
           isLabelHidden
           width={240}
           options={categoryOptions}
@@ -245,7 +245,7 @@ export default function Operations({kind}: {kind: MoneyKind}) {
           <Table data={rows} columns={columns} idKey="id" hasHover verticalAlign="top" />
         ) : (
           <EmptyState
-            title={`За этот период ${kind === 'income' ? 'приходов' : 'расходов'} нет`}
+            title={`За этот период ${kind === 'income' ? 'доходов' : 'расходов'} нет`}
             description="Смените период или внесите первый документ."
           />
         )}

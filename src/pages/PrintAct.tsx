@@ -74,7 +74,7 @@ export default function PrintAct({kind}: {kind: 'finance' | 'stock'}) {
       <VStack gap={4}>
         <VStack gap={2}>
           <Field label="Дата" value={formatDate(op.date)} />
-          <Field label="Статья" value={category} />
+          <Field label="Категория" value={category} />
           <Field label={op.kind === 'income' ? 'Принято от' : 'Выдано'} value={op.counterparty} />
           {op.eventId ? <Field label="Мероприятие" value={eventTitle(op.eventId)} /> : null}
           <Field label="Способ оплаты" value={PAYMENT_METHOD_LABEL[op.method]} />
@@ -96,7 +96,7 @@ export default function PrintAct({kind}: {kind: 'finance' | 'stock'}) {
     const stock = doc!;
     const byId = new Map(catalog.map(item => [item.id, item]));
     const isReceipt = stock.kind === 'receipt';
-    title = isReceipt ? `Акт поступления № ${stock.number}` : `Акт списания № ${stock.number}`;
+    title = isReceipt ? `Акт прихода товара № ${stock.number}` : `Акт списания № ${stock.number}`;
     const rows: LineRow[] = stock.lines.map(line => ({
       id: line.itemId,
       name: byId.get(line.itemId)?.name ?? 'Позиция удалена',

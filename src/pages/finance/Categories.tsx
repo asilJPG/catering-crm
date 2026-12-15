@@ -49,7 +49,7 @@ export default function Categories() {
   const columns: TableColumn<Row>[] = [
     {
       key: 'name',
-      header: 'Статья',
+      header: 'Категория',
       width: proportional(3, {minWidth: 180}),
       renderCell: row => (
         <HStack gap={2} vAlign="center">
@@ -77,7 +77,7 @@ export default function Categories() {
       renderCell: row => (
         <MoreMenu
           size="sm"
-          label="Действия со статьёй"
+          label="Действия с категорией"
           items={[
             {
               label: 'Переименовать',
@@ -98,9 +98,9 @@ export default function Categories() {
       <Card>
         <VStack gap={3}>
           <HStack hAlign="between" vAlign="center">
-            <Heading level={3}>{kind === 'income' ? 'Статьи доходов' : 'Статьи расходов'}</Heading>
+            <Heading level={3}>{kind === 'income' ? 'Категории доходов' : 'Категории расходов'}</Heading>
             <Button
-              label="Новая статья"
+              label="Новая категория"
               variant="secondary"
               size="sm"
               icon={<Icon icon={PlusIcon} size="sm" />}
@@ -110,7 +110,7 @@ export default function Categories() {
           {rows.length > 0 ? (
             <Table data={rows} columns={columns} idKey="id" density="compact" />
           ) : (
-            <EmptyState isCompact title="Статей нет" description="Добавьте первую статью." />
+            <EmptyState isCompact title="Категорий нет" description="Добавьте первую категорию." />
           )}
         </VStack>
       </Card>
@@ -119,21 +119,21 @@ export default function Categories() {
 
   return (
     <PageFrame
-      title="Статьи доходов и расходов"
-      subtitle="По статьям группируются операции и строится отчёт о прибыли. Статьи с операциями не удаляются, а уходят в архив.">
+      title="Категории доходов и расходов"
+      subtitle="По категориям группируются доходы и расходы и считается прибыль. Категории с операциями не удаляются, а уходят в архив.">
       {error ? <Banner status="error" title={error} /> : null}
       <Grid columns={{minWidth: 420, repeat: 'fit'}} gap={4}>
         {section('expense')}
         {section('income')}
       </Grid>
       <Text type="supporting" color="secondary">
-        Системные статьи нужны автоматике: «Оплата мероприятия» — для оплат из карточки мероприятия,
-        «Закупка для склада» — для расходов, которые создаёт документ поступления.
+        Системные категории нужны автоматике: «Оплата мероприятия» — для оплат из карточки мероприятия,
+        «Закупка для склада» — для расходов, которые создаёт приход товара.
       </Text>
 
       <FormDialog
         isOpen={draft !== null}
-        title={draft?.isNew ? 'Новая статья' : 'Переименовать статью'}
+        title={draft?.isNew ? 'Новая категория' : 'Переименовать категорию'}
         isSubmitDisabled={!draft || !draft.name.trim()}
         onClose={() => setDraft(null)}
         onSubmit={async () => {

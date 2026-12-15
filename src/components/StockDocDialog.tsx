@@ -111,7 +111,7 @@ export function StockDocDialog({
     <FormDialog
       isOpen
       width={680}
-      title={isReceipt ? 'Поступление на склад' : 'Списание со склада'}
+      title={isReceipt ? 'Приход товара на склад' : 'Списание со склада'}
       subtitle={
         isReceipt
           ? 'Остатки увеличатся сразу. Если указать цену закупки, сумма автоматически попадёт в расходы.'

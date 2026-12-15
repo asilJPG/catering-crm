@@ -328,7 +328,7 @@ export default function EventDetail() {
                   },
                   {
                     key: 'categoryId',
-                    header: 'Статья',
+                    header: 'Категория',
                     width: proportional(2, {minWidth: 160}),
                     renderCell: op => categoryName.get(op.categoryId) ?? '—',
                   },

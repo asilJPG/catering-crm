@@ -271,7 +271,7 @@ export const PAYMENT_METHOD_OPTIONS = (Object.keys(PAYMENT_METHOD_LABEL) as Paym
 );
 
 export const STOCK_DOC_LABEL: Record<StockDocKind, string> = {
-  receipt: 'Поступление',
+  receipt: 'Приход товара',
   writeoff: 'Списание',
 };
 

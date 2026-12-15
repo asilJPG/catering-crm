@@ -159,7 +159,7 @@ export default function Dashboard() {
 
   return (
     <PageFrame
-      title="Обзор"
+      title="Главная"
       subtitle="Что происходит в кейтеринге сегодня"
       actions={
         <Button
@@ -192,7 +192,7 @@ export default function Dashboard() {
 
       <Grid columns={{minWidth: 220, repeat: 'fit'}} gap={4}>
         <Metric
-          label="Новые заявки"
+          label="Новые онлайн-заявки"
           value={String(newOrders.length)}
           hint="ждут ответа менеджера"
         />
@@ -209,9 +209,9 @@ export default function Dashboard() {
         {can.viewFinance ? (
           <>
             <Metric label="К получению" value={money(toCollect)} hint="по предстоящим, за вычетом оплат" />
-            <Metric label="Приход за месяц" value={money(monthIncome)} hint={monthLabel(month)} />
-            <Metric label="Расход за месяц" value={money(monthExpense)} hint={monthLabel(month)} />
-            <Metric label="Прибыль за месяц" value={money(monthIncome - monthExpense)} hint="приход минус расход" />
+            <Metric label="Доходы за месяц" value={money(monthIncome)} hint={monthLabel(month)} />
+            <Metric label="Расходы за месяц" value={money(monthExpense)} hint={monthLabel(month)} />
+            <Metric label="Прибыль за месяц" value={money(monthIncome - monthExpense)} hint="доходы минус расходы" />
           </>
         ) : null}
       </Grid>
@@ -242,8 +242,8 @@ export default function Dashboard() {
         <Card>
           <VStack gap={3}>
             <HStack hAlign="between" vAlign="center">
-              <Heading level={3}>Новые заявки</Heading>
-              <Link href="/orders">Все заявки</Link>
+              <Heading level={3}>Новые онлайн-заявки</Heading>
+              <Link href="/orders">Все онлайн-заявки</Link>
             </HStack>
             {newOrders.length > 0 ? (
               <Table
@@ -255,7 +255,7 @@ export default function Dashboard() {
             ) : (
               <EmptyState
                 isCompact
-                title="Новых заявок нет"
+                title="Новых онлайн-заявок нет"
                 description="Все входящие заявки разобраны."
               />
             )}

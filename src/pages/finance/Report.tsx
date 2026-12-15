@@ -140,7 +140,7 @@ export default function FinanceReport() {
     return (
       <Card>
         <VStack gap={3}>
-          <Heading level={3}>{kind === 'income' ? 'Приходы по статьям' : 'Расходы по статьям'}</Heading>
+          <Heading level={3}>{kind === 'income' ? 'Доходы по категориям' : 'Расходы по категориям'}</Heading>
           {rows.length === 0 ? (
             <Text type="supporting" color="secondary">
               За этот месяц ничего нет.
@@ -171,7 +171,7 @@ export default function FinanceReport() {
 
   return (
     <PageFrame
-      title="Отчёт о прибыли"
+      title="Прибыль"
       subtitle="Деньги по дате документа: что пришло, что потрачено и сколько осталось"
       actions={
         <Selector
@@ -184,8 +184,8 @@ export default function FinanceReport() {
         />
       }>
       <Grid columns={{minWidth: 200, repeat: 'fit'}} gap={4}>
-        <Metric label="Приход" value={money(income)} hint={monthLabel(month)} />
-        <Metric label="Расход" value={money(expense)} hint={monthLabel(month)} />
+        <Metric label="Доходы" value={money(income)} hint={monthLabel(month)} />
+        <Metric label="Расходы" value={money(expense)} hint={monthLabel(month)} />
         <Metric
           label="Прибыль"
           value={money(income - expense)}

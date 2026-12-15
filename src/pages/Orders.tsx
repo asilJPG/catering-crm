@@ -206,7 +206,7 @@ export default function Orders() {
 
   return (
     <PageFrame
-      title="Заявки"
+      title="Онлайн-заявки"
       subtitle="Входящие запросы клиентов — отсюда они превращаются в мероприятия"
       actions={
         <Button

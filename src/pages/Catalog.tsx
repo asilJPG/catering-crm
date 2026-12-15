@@ -54,7 +54,7 @@ const SECTIONS: Record<CatalogSection, {title: string; subtitle: string; kinds: 
     kinds: ['furniture', 'equipment'],
   },
   services: {title: 'Персонал и услуги', subtitle: 'Официанты, повара, доставка и монтаж', kinds: ['service']},
-  kits: {title: 'Комплекты мебели', subtitle: 'Готовые наборы: выбираются в мероприятие целиком', kinds: []},
+  kits: {title: 'Комплекты', subtitle: 'Готовые наборы: выбираются в мероприятие целиком', kinds: []},
 };
 
 export default function Catalog({section}: {section: CatalogSection}) {

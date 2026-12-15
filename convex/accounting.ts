@@ -51,10 +51,10 @@ export const createOperation = mutation({
 
     await ensureDefaultCategories(ctx);
     const category = await categoryById(ctx, row.categoryId);
-    if (!category || category.archived) throw new ConvexError('Выберите статью');
-    if (category.kind !== row.kind) throw new ConvexError('Статья не подходит к типу операции');
+    if (!category || category.archived) throw new ConvexError('Выберите категорию');
+    if (category.kind !== row.kind) throw new ConvexError('Категория не подходит к типу операции');
     if (category.system === 'purchase') {
-      throw new ConvexError('Закупки для склада оформляются документом поступления');
+      throw new ConvexError('Закупку для склада оформляйте в «Приходе товара»');
     }
     if (row.eventId) {
       const event = await ctx.db
@@ -103,16 +103,16 @@ export const updateOperation = mutation({
     if (!op) throw new ConvexError('Операция не найдена');
     if (op.status !== 'posted') throw new ConvexError('Отменённую операцию изменить нельзя');
     if (op.source !== 'manual') {
-      throw new ConvexError('Расход по поступлению меняется через документ поступления');
+      throw new ConvexError('Этот расход создан приходом товара — меняйте сам приход');
     }
     checkDate(patch.date);
     if (!(patch.amount > 0)) throw new ConvexError('Сумма должна быть больше нуля');
     const category = await categoryById(ctx, patch.categoryId);
     if (!category || category.archived || category.kind !== op.kind) {
-      throw new ConvexError('Выберите статью');
+      throw new ConvexError('Выберите категорию');
     }
     if (category.system === 'purchase') {
-      throw new ConvexError('Закупки для склада оформляются документом поступления');
+      throw new ConvexError('Закупку для склада оформляйте в «Приходе товара»');
     }
     await ctx.db.patch(op._id, {
       ...patch,
@@ -134,7 +134,7 @@ export const cancelOperation = mutation({
     if (!op) throw new ConvexError('Операция не найдена');
     if (op.status === 'cancelled') return;
     if (op.source === 'stock') {
-      throw new ConvexError('Этот расход создан поступлением — отмените документ поступления');
+      throw new ConvexError('Этот расход создан приходом товара — отмените сам приход');
     }
     await ctx.db.patch(op._id, {status: 'cancelled'});
   },
@@ -150,11 +150,11 @@ export const saveCategory = mutation({
   handler: async (ctx, {token, row}) => {
     requirePrivileged(await requireUser(ctx, token));
     const name = row.name.trim();
-    if (!name) throw new ConvexError('Укажите название статьи');
+    if (!name) throw new ConvexError('Укажите название категории');
     const existing = await categoryById(ctx, row.id);
     if (existing) {
       if (existing.system && row.archived) {
-        throw new ConvexError('Системную статью нельзя убрать в архив');
+        throw new ConvexError('Системную категорию нельзя убрать в архив');
       }
       await ctx.db.patch(existing._id, {name, archived: row.archived});
     } else {
@@ -222,7 +222,7 @@ export const createStockDoc = mutation({
         eventId: null,
         counterparty: row.counterparty.trim(),
         method: row.method,
-        comment: `Поступление ${number}`,
+        comment: `Приход товара ${number}`,
         source: 'stock',
         stockDocId: row.id,
         status: 'posted',

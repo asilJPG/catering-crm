@@ -85,7 +85,7 @@ export default function StockBalance() {
                 size="sm"
                 label="Движение по позиции"
                 items={[
-                  {label: 'Поступление', onClick: () => setDialog({kind: 'receipt', itemId: row.id})},
+                  {label: 'Приход товара', onClick: () => setDialog({kind: 'receipt', itemId: row.id})},
                   {label: 'Списание', onClick: () => setDialog({kind: 'writeoff', itemId: row.id})},
                 ]}
               />
@@ -109,7 +109,7 @@ export default function StockBalance() {
               onClick={() => setDialog({kind: 'writeoff'})}
             />
             <Button
-              label="Поступление"
+              label="Приход товара"
               variant="primary"
               icon={<Icon icon={TruckIcon} size="sm" />}
               onClick={() => setDialog({kind: 'receipt'})}

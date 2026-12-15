@@ -82,8 +82,8 @@ export default function StockJournal() {
 
   return (
     <PageFrame
-      title="Движение товара"
-      subtitle="История поступлений и списаний по каждой позиции. Выдача на мероприятия здесь не показывается: она лишь временно занимает склад.">
+      title="История движения"
+      subtitle="Приход товара и списания по каждой позиции. Выдача на мероприятия здесь не показывается: она лишь временно занимает склад.">
       <HStack gap={3} wrap="wrap">
         <Selector
           label="Период"
@@ -110,7 +110,7 @@ export default function StockJournal() {
         {rows.length > 0 ? (
           <Table data={rows} columns={columns} idKey="id" hasHover />
         ) : (
-          <EmptyState title="Движений нет" description="Проведите поступление или списание." />
+          <EmptyState title="Движений нет" description="Оформите приход товара или списание." />
         )}
       </Card>
     </PageFrame>

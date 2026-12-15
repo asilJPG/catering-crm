@@ -120,7 +120,7 @@ export default function StockDocs({kind}: {kind: StockDocKind}) {
 
   return (
     <PageFrame
-      title={isReceipt ? 'Поступления' : 'Списания'}
+      title={isReceipt ? 'Приход товара' : 'Списание'}
       subtitle={
         isReceipt
           ? 'Закупка и приход мебели, посуды и оборудования на склад'
@@ -128,7 +128,7 @@ export default function StockDocs({kind}: {kind: StockDocKind}) {
       }
       actions={
         <Button
-          label={isReceipt ? 'Новое поступление' : 'Новое списание'}
+          label={isReceipt ? 'Оформить приход' : 'Оформить списание'}
           variant="primary"
           icon={<Icon icon={PlusIcon} size="sm" />}
           onClick={() => setIsCreating(true)}
@@ -139,7 +139,7 @@ export default function StockDocs({kind}: {kind: StockDocKind}) {
           <Table data={rows} columns={columns} idKey="id" hasHover verticalAlign="top" />
         ) : (
           <EmptyState
-            title={isReceipt ? 'Поступлений пока нет' : 'Списаний пока нет'}
+            title={isReceipt ? 'Прихода товара пока не было' : 'Списаний пока не было'}
             description="Документ меняет остатки сразу после проведения."
           />
         )}

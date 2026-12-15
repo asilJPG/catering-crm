@@ -127,12 +127,12 @@ function Navigation() {
           href="/events/new"
           isSelected={pathname === '/events/new'}
         />
-        {item('Обзор', HomeIcon, '/')}
+        {item('Главная', HomeIcon, '/')}
       </SideNavSection>
 
-      <SideNavSection title="Продажи">
+      <SideNavSection title="Заказы">
         <SideNavItem
-          label="Заявки"
+          label="Онлайн-заявки"
           icon={InboxArrowDownIcon}
           href="/orders"
           isSelected={isAt('/orders')}
@@ -144,36 +144,36 @@ function Navigation() {
           href="/events"
           isSelected={isAt('/events') && pathname !== '/events/new'}
         />
-        {item('Календарь занятости', CalendarIcon, '/calendar')}
+        {item('Календарь', CalendarIcon, '/calendar')}
         {item('Клиенты', UsersIcon, '/clients')}
       </SideNavSection>
 
       <SideNavSection title="Склад">
         {item('Остатки', ArchiveBoxIcon, '/stock', true)}
-        {can.manageStock ? item('Поступления', TruckIcon, '/stock/receipts') : null}
-        {can.manageStock ? item('Списания', MinusCircleIcon, '/stock/writeoffs') : null}
-        {can.manageStock ? item('Движение товара', ArrowsRightLeftIcon, '/stock/journal') : null}
+        {can.manageStock ? item('Приход товара', TruckIcon, '/stock/receipts') : null}
+        {can.manageStock ? item('Списание', MinusCircleIcon, '/stock/writeoffs') : null}
+        {can.manageStock ? item('История движения', ArrowsRightLeftIcon, '/stock/journal') : null}
       </SideNavSection>
 
       {can.viewFinance ? (
-        <SideNavSection title="Финансы">
-          {item('Приходы', ArrowDownTrayIcon, '/finance/income')}
+        <SideNavSection title="Деньги">
+          {item('Доходы', ArrowDownTrayIcon, '/finance/income')}
           {item('Расходы', ArrowUpTrayIcon, '/finance/expenses')}
-          {item('Отчёт о прибыли', ChartBarIcon, '/finance/report')}
-          {item('Статьи доходов и расходов', TagIcon, '/finance/categories')}
+          {item('Прибыль', ChartBarIcon, '/finance/report')}
+          {item('Категории', TagIcon, '/finance/categories')}
         </SideNavSection>
       ) : null}
 
-      <SideNavSection title="Справочники">
+      <SideNavSection title="Каталог">
         {item('Меню', BookOpenIcon, '/catalog/menu')}
         {item('Мебель и посуда', CubeIcon, '/catalog/rental')}
         {item('Персонал и услуги', UserGroupIcon, '/catalog/services')}
-        {item('Комплекты мебели', Squares2X2Icon, '/catalog/kits')}
+        {item('Комплекты', Squares2X2Icon, '/catalog/kits')}
       </SideNavSection>
 
       {can.manageUsers ? (
-        <SideNavSection title="Администрирование">
-          {item('Сотрудники и доступ', KeyIcon, '/users')}
+        <SideNavSection title="Настройки">
+          {item('Сотрудники', KeyIcon, '/users')}
         </SideNavSection>
       ) : null}
     </SideNav>

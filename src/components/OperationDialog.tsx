@@ -128,7 +128,7 @@ export function OperationDialog({
     }
   };
 
-  const noun = kind === 'income' ? 'приход' : 'расход';
+  const noun = kind === 'income' ? 'доход' : 'расход';
   return (
     <FormDialog
       isOpen
@@ -136,9 +136,9 @@ export function OperationDialog({
       subtitle={
         kind === 'income'
           ? 'Оплата клиента или другой доход. Номер документа присвоится автоматически.'
-          : 'Любая трата компании. Закупки товара на склад вносите поступлением.'
+          : 'Любая трата компании. Закупку товара на склад оформляйте в «Приходе товара».'
       }
-      submitLabel={operation ? 'Сохранить' : `Провести ${noun}`}
+      submitLabel={operation ? 'Сохранить' : `Сохранить ${noun}`}
       isSubmitDisabled={!isValid || isBusy}
       onClose={onClose}
       onSubmit={submit}>
@@ -146,8 +146,8 @@ export function OperationDialog({
       {categories.length === 0 ? (
         <Banner
           status="warning"
-          title="Статьи ещё не созданы"
-          description="Добавьте статьи в разделе «Статьи доходов и расходов»."
+          title="Категории ещё не созданы"
+          description="Добавьте их в разделе «Категории»."
         />
       ) : null}
       <HStack gap={3}>
@@ -171,7 +171,7 @@ export function OperationDialog({
       </HStack>
       <HStack gap={3}>
         <Selector
-          label="Статья"
+          label="Категория"
           isRequired
           width="100%"
           options={categories.map(category => ({value: category.id, label: category.name}))}

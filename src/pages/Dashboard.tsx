@@ -16,10 +16,15 @@ import {
   FORMAT_LABEL,
   eventEnd,
   eventTotals,
+  monthLabel,
+  monthOf,
+  paidFor,
+  posted,
   formatDateShort,
   money,
   todayISO,
 } from '../lib/format';
+import {useCurrentUser} from '../lib/auth';
 import {useStore} from '../lib/store';
 import type {CateringEvent, Order} from '../lib/types';
 
@@ -48,7 +53,12 @@ function Metric({
 }
 
 export default function Dashboard() {
-  const {events, orders, catalog, clients} = useStore();
+  const {events, orders, catalog, clients, finance} = useStore();
+  const {can} = useCurrentUser();
+  const month = monthOf(new Date().toISOString());
+  const monthOps = posted(finance).filter(op => monthOf(op.date) === month);
+  const monthIncome = monthOps.filter(op => op.kind === 'income').reduce((s, op) => s + op.amount, 0);
+  const monthExpense = monthOps.filter(op => op.kind === 'expense').reduce((s, op) => s + op.amount, 0);
   const today = todayISO();
 
   const upcoming = events
@@ -61,7 +71,7 @@ export default function Dashboard() {
     0,
   );
   const toCollect = booked.reduce(
-    (sum, event) => sum + Math.max(eventTotals(event, catalog).due, 0),
+    (sum, event) => sum + Math.max(eventTotals(event, catalog, paidFor(event.id, finance)).due, 0),
     0,
   );
   const stockIds = new Set(catalog.filter(item => item.stock !== null).map(item => item.id));
@@ -196,11 +206,14 @@ export default function Dashboard() {
           value={money(bookedRevenue)}
           hint="по предстоящим мероприятиям"
         />
-        <Metric
-          label="К получению"
-          value={money(toCollect)}
-          hint="остаток после предоплат"
-        />
+        {can.viewFinance ? (
+          <>
+            <Metric label="К получению" value={money(toCollect)} hint="по предстоящим, за вычетом оплат" />
+            <Metric label="Приход за месяц" value={money(monthIncome)} hint={monthLabel(month)} />
+            <Metric label="Расход за месяц" value={money(monthExpense)} hint={monthLabel(month)} />
+            <Metric label="Прибыль за месяц" value={money(monthIncome - monthExpense)} hint="приход минус расход" />
+          </>
+        ) : null}
       </Grid>
 
       <Grid columns={{minWidth: 420, repeat: 'fit'}} gap={4}>

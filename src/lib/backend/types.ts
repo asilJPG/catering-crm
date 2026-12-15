@@ -1,4 +1,14 @@
-import type {AppUser, Database, Reservation, ReturnAct, Role} from '../types';
+import type {
+  AppUser,
+  Database,
+  FinanceCategory,
+  FinanceOperation,
+  NewFinanceOperation,
+  NewStockDoc,
+  Reservation,
+  ReturnAct,
+  Role,
+} from '../types';
 
 export type Collection = 'catalog' | 'kits' | 'clients' | 'events' | 'orders';
 
@@ -26,7 +36,6 @@ export type Snapshot = {
 
 /** Всё, что приложению нужно от хранилища: вход, данные и управление пользователями. */
 export interface Backend {
-  mode: 'local' | 'convex';
   getSession(): Promise<AppUser | null>;
   /** Вход по одному паролю: у каждого сотрудника он свой и не повторяется. */
   signIn(password: string): Promise<AppUser>;
@@ -40,11 +49,24 @@ export interface Backend {
   /** Акт возврата: закрывает мероприятие и списывает недостающее со склада одной операцией. */
   applyReturnAct(eventId: string, act: ReturnAct): Promise<void>;
 
+  // Учёт (только директор и администратор). Номер, статус и автора документа ставит сервер.
+  createOperation(row: NewFinanceOperation): Promise<void>;
+  updateOperation(id: string, patch: OperationPatch): Promise<void>;
+  cancelOperation(id: string): Promise<void>;
+  saveCategory(row: Pick<FinanceCategory, 'id' | 'kind' | 'name' | 'archived'>): Promise<void>;
+  createStockDoc(row: NewStockDoc): Promise<void>;
+  cancelStockDoc(id: string): Promise<void>;
+
   listPeople(): Promise<AppUser[]>;
   createUser(input: NewUserInput): Promise<void>;
   updateUser(id: string, patch: UserPatch): Promise<void>;
   deleteUser(id: string): Promise<void>;
 }
+
+export type OperationPatch = Pick<
+  FinanceOperation,
+  'date' | 'amount' | 'categoryId' | 'eventId' | 'counterparty' | 'method' | 'comment'
+>;
 
 export const MIN_PASSWORD_LENGTH = 6;
 

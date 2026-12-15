@@ -137,4 +137,86 @@ export type Database = {
   clients: Client[];
   events: CateringEvent[];
   orders: Order[];
+  /** Касса и склад. Менеджер их не получает: для него эти списки пустые. */
+  finance: FinanceOperation[];
+  financeCategories: FinanceCategory[];
+  stockDocs: StockDoc[];
+};
+
+// ── Учёт: касса и склад ──
+
+export type MoneyKind = 'income' | 'expense';
+export type PaymentMethod = 'cash' | 'card' | 'transfer';
+/** Документы учёта не удаляются: отменённый остаётся в истории с обратным движением. */
+export type DocStatus = 'posted' | 'cancelled';
+
+/** Статья прихода или расхода. Системные статьи нужны автоматике и не архивируются. */
+export type FinanceCategory = {
+  id: string;
+  kind: MoneyKind;
+  name: string;
+  system?: 'purchase' | 'event-payment';
+  archived: boolean;
+};
+
+/** Кассовая операция: приход (оплата клиента и прочее) или расход. */
+export type FinanceOperation = {
+  id: string;
+  /** Номер документа: П-0001 для приходов, Р-0001 для расходов. */
+  number: string;
+  kind: MoneyKind;
+  date: string;
+  amount: number;
+  categoryId: string;
+  /** Оплата или расход по конкретному мероприятию. */
+  eventId: string | null;
+  /** Кто заплатил или кому заплатили. */
+  counterparty: string;
+  method: PaymentMethod;
+  comment: string;
+  /** manual — внесено руками, stock — создано документом поступления. */
+  source: 'manual' | 'stock';
+  stockDocId: string | null;
+  status: DocStatus;
+  createdBy?: string;
+  createdAt: string;
+};
+
+export type StockDocKind = 'receipt' | 'writeoff';
+
+export type StockDocLine = {itemId: string; qty: number; unitCost: number};
+
+/** Складской документ: поступление (ПТ-0001) или списание (СП-0001). */
+export type StockDoc = {
+  id: string;
+  number: string;
+  kind: StockDocKind;
+  date: string;
+  lines: StockDocLine[];
+  /** Поставщик для поступления. */
+  counterparty: string;
+  /** Причина списания. */
+  reason: string;
+  comment: string;
+  /** Списание по акту возврата мероприятия. */
+  eventId: string | null;
+  /** Расход, созданный поступлением автоматически. */
+  financeId: string | null;
+  status: DocStatus;
+  createdBy?: string;
+  createdAt: string;
+};
+
+/** Что заполняет пользователь при создании операции; номер, статус и автора ставит сервер. */
+export type NewFinanceOperation = Pick<
+  FinanceOperation,
+  'id' | 'kind' | 'date' | 'amount' | 'categoryId' | 'eventId' | 'counterparty' | 'method' | 'comment'
+>;
+
+export type NewStockDoc = Pick<
+  StockDoc,
+  'id' | 'kind' | 'date' | 'lines' | 'counterparty' | 'reason' | 'comment'
+> & {
+  /** Как оплачена закупка (для поступления — уходит в автоматический расход). */
+  method: PaymentMethod;
 };

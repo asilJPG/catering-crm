@@ -5,8 +5,11 @@ import {
   clientFields,
   eventFields,
   kitFields,
+  financeCategoryFields,
+  financeFields,
   orderFields,
   role,
+  stockDocFields,
 } from './validators';
 
 export default defineSchema({
@@ -18,6 +21,15 @@ export default defineSchema({
     .index('by_appId', ['id'])
     .index('by_createdBy', ['createdBy']),
   orders: defineTable(orderFields).index('by_appId', ['id']),
+
+  // ── Учёт ──
+  financeCategories: defineTable(financeCategoryFields).index('by_appId', ['id']),
+  finance: defineTable(financeFields)
+    .index('by_appId', ['id'])
+    .index('by_event', ['eventId']),
+  stockDocs: defineTable(stockDocFields).index('by_appId', ['id']),
+  /** Счётчики номеров документов: П-, Р-, ПТ-, СП-. */
+  counters: defineTable({name: v.string(), value: v.number()}).index('by_name', ['name']),
 
   // ── Сотрудники и вход ──
   // Вход только по паролю: passHash = HMAC-SHA256(PASSWORD_PEPPER, пароль), уникален.

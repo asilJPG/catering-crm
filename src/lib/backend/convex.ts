@@ -1,8 +1,21 @@
 import {ConvexClient} from 'convex/browser';
 import {ConvexError} from 'convex/values';
 import {api} from '../../../convex/_generated/api';
-import type {AppUser, ReturnAct} from '../types';
-import type {Backend, Collection, NewUserInput, Snapshot, UserPatch} from './types';
+import type {
+  AppUser,
+  FinanceCategory,
+  NewFinanceOperation,
+  NewStockDoc,
+  ReturnAct,
+} from '../types';
+import type {
+  Backend,
+  Collection,
+  NewUserInput,
+  OperationPatch,
+  Snapshot,
+  UserPatch,
+} from './types';
 
 const TOKEN_KEY = 'luma-convex-token';
 const DEVICE_KEY = 'luma-convex-device';
@@ -58,7 +71,6 @@ export function createConvexBackend(url: string): Backend {
   const clean = <T,>(row: T): T => JSON.parse(JSON.stringify(row));
 
   return {
-    mode: 'convex',
 
     async getSession() {
       const saved = token();
@@ -128,6 +140,32 @@ export function createConvexBackend(url: string): Backend {
       await run(
         client.mutation(api.data.applyReturnAct, {token: token(), eventId, act: clean(act)}),
       );
+    },
+
+    async createOperation(row: NewFinanceOperation) {
+      await run(client.mutation(api.accounting.createOperation, {token: token(), row: clean(row)}));
+    },
+
+    async updateOperation(id: string, patch: OperationPatch) {
+      await run(
+        client.mutation(api.accounting.updateOperation, {token: token(), id, patch: clean(patch)}),
+      );
+    },
+
+    async cancelOperation(id: string) {
+      await run(client.mutation(api.accounting.cancelOperation, {token: token(), id}));
+    },
+
+    async saveCategory(row: Pick<FinanceCategory, 'id' | 'kind' | 'name' | 'archived'>) {
+      await run(client.mutation(api.accounting.saveCategory, {token: token(), row: clean(row)}));
+    },
+
+    async createStockDoc(row: NewStockDoc) {
+      await run(client.mutation(api.accounting.createStockDoc, {token: token(), row: clean(row)}));
+    },
+
+    async cancelStockDoc(id: string) {
+      await run(client.mutation(api.accounting.cancelStockDoc, {token: token(), id}));
     },
 
     async listPeople() {

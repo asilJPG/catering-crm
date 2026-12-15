@@ -452,5 +452,8 @@ export function createSeed(): Database {
         createdAt: addDaysISO(-3),
       },
     ],
+    finance: [],
+    financeCategories: [],
+    stockDocs: [],
   };
 }

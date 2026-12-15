@@ -23,17 +23,30 @@ import {Badge} from '@astryxdesign/core/Badge';
 import {Banner} from '@astryxdesign/core/Banner';
 import {Center} from '@astryxdesign/core/Center';
 import {Spinner} from '@astryxdesign/core/Spinner';
-import {neutralTheme} from '@astryxdesign/theme-neutral/built';
+import type {IconType} from '@astryxdesign/core/Icon';
+import {ayyomTheme} from './theme/ayyom';
 import {
+  ArchiveBoxIcon,
+  ArrowDownTrayIcon,
   ArrowRightStartOnRectangleIcon,
+  ArrowUpTrayIcon,
+  ArrowsRightLeftIcon,
+  BookOpenIcon,
   CalendarDaysIcon,
   CalendarIcon,
+  ChartBarIcon,
+  CubeIcon,
   HomeIcon,
-  KeyIcon,
   InboxArrowDownIcon,
+  KeyIcon,
+  MinusCircleIcon,
   PlusIcon,
   SparklesIcon,
   Squares2X2Icon,
+  TagIcon,
+  TruckIcon,
+  UserCircleIcon,
+  UserGroupIcon,
   UsersIcon,
 } from '@heroicons/react/24/outline';
 import {AuthProvider, useAuth, useCurrentUser} from './lib/auth';
@@ -50,6 +63,13 @@ import EventDetail from './pages/EventDetail';
 import EventWizard from './pages/EventWizard';
 import Catalog from './pages/Catalog';
 import Clients from './pages/Clients';
+import Categories from './pages/finance/Categories';
+import FinanceReport from './pages/finance/Report';
+import Operations from './pages/finance/Operations';
+import PrintAct from './pages/PrintAct';
+import StockBalance from './pages/stock/StockBalance';
+import StockDocs from './pages/stock/StockDocs';
+import StockJournal from './pages/stock/StockJournal';
 
 /** Astryx-ссылки передают `href`; для переходов без перезагрузки отдаём его роутеру. */
 function AppLink({
@@ -68,17 +88,22 @@ function Navigation() {
   const {user, can} = useCurrentUser();
   const {signOut} = useAuth();
   const newOrders = orders.filter(order => order.status === 'new').length;
-  const isAt = (path: string) =>
-    path === '/' ? pathname === '/' : pathname.startsWith(path);
+  const isAt = (path: string, exact = false) =>
+    exact || path === '/' ? pathname === path : pathname.startsWith(path);
+
+  const item = (label: string, icon: IconType, href: string, exact = false) => (
+    <SideNavItem label={label} icon={icon} href={href} isSelected={isAt(href, exact)} />
+  );
 
   return (
     <SideNav
       collapsible
+      className="ayyom-sidenav"
       footer={
         <SideNavSection title="Аккаунт" isHeaderHidden>
           <SideNavItem
             label={user.name}
-            icon={UsersIcon}
+            icon={UserCircleIcon}
             endContent={<Badge variant="neutral" label={ROLE_LABEL[user.role]} />}
           />
           <SideNavItem
@@ -90,7 +115,7 @@ function Navigation() {
       }
       header={
         <SideNavHeading
-          heading="Luma Catering"
+          heading="AYYOM"
           icon={<NavIcon icon={<Icon icon={SparklesIcon} size="sm" />} />}
           headingHref="/"
         />
@@ -102,30 +127,16 @@ function Navigation() {
           href="/events/new"
           isSelected={pathname === '/events/new'}
         />
+        {item('Обзор', HomeIcon, '/')}
       </SideNavSection>
-      <SideNavSection title="Работа">
-        <SideNavItem
-          label="Обзор"
-          icon={HomeIcon}
-          href="/"
-          isSelected={isAt('/')}
-        />
+
+      <SideNavSection title="Продажи">
         <SideNavItem
           label="Заявки"
           icon={InboxArrowDownIcon}
           href="/orders"
           isSelected={isAt('/orders')}
-          endContent={
-            newOrders > 0 ? (
-              <Badge variant="info" label={String(newOrders)} />
-            ) : undefined
-          }
-        />
-        <SideNavItem
-          label="Календарь"
-          icon={CalendarIcon}
-          href="/calendar"
-          isSelected={isAt('/calendar')}
+          endContent={newOrders > 0 ? <Badge variant="info" label={String(newOrders)} /> : undefined}
         />
         <SideNavItem
           label={can.viewAllEvents ? 'Мероприятия' : 'Мои мероприятия'}
@@ -133,29 +144,36 @@ function Navigation() {
           href="/events"
           isSelected={isAt('/events') && pathname !== '/events/new'}
         />
+        {item('Календарь занятости', CalendarIcon, '/calendar')}
+        {item('Клиенты', UsersIcon, '/clients')}
       </SideNavSection>
-      <SideNavSection title="База">
-        <SideNavItem
-          label="Каталог"
-          icon={Squares2X2Icon}
-          href="/catalog"
-          isSelected={isAt('/catalog')}
-        />
-        <SideNavItem
-          label="Клиенты"
-          icon={UsersIcon}
-          href="/clients"
-          isSelected={isAt('/clients')}
-        />
+
+      <SideNavSection title="Склад">
+        {item('Остатки', ArchiveBoxIcon, '/stock', true)}
+        {can.manageStock ? item('Поступления', TruckIcon, '/stock/receipts') : null}
+        {can.manageStock ? item('Списания', MinusCircleIcon, '/stock/writeoffs') : null}
+        {can.manageStock ? item('Движение товара', ArrowsRightLeftIcon, '/stock/journal') : null}
       </SideNavSection>
+
+      {can.viewFinance ? (
+        <SideNavSection title="Финансы">
+          {item('Приходы', ArrowDownTrayIcon, '/finance/income')}
+          {item('Расходы', ArrowUpTrayIcon, '/finance/expenses')}
+          {item('Отчёт о прибыли', ChartBarIcon, '/finance/report')}
+          {item('Статьи доходов и расходов', TagIcon, '/finance/categories')}
+        </SideNavSection>
+      ) : null}
+
+      <SideNavSection title="Справочники">
+        {item('Меню', BookOpenIcon, '/catalog/menu')}
+        {item('Мебель и посуда', CubeIcon, '/catalog/rental')}
+        {item('Персонал и услуги', UserGroupIcon, '/catalog/services')}
+        {item('Комплекты мебели', Squares2X2Icon, '/catalog/kits')}
+      </SideNavSection>
+
       {can.manageUsers ? (
         <SideNavSection title="Администрирование">
-          <SideNavItem
-            label="Сотрудники"
-            icon={KeyIcon}
-            href="/users"
-            isSelected={isAt('/users')}
-          />
+          {item('Сотрудники и доступ', KeyIcon, '/users')}
         </SideNavSection>
       ) : null}
     </SideNav>
@@ -171,12 +189,19 @@ function Shell() {
   return (
     <Routes>
       <Route path="/events/:eventId/estimate" element={<Estimate />} />
+      <Route path="/print/finance/:docId" element={allowed(can.viewFinance, <PrintAct kind="finance" />)} />
+      <Route path="/print/stock/:docId" element={allowed(can.manageStock, <PrintAct kind="stock" />)} />
       <Route
         path="*"
         element={
           <AppShell
             contentPadding={0}
-            sideNav={<Navigation />}
+            sideNav={
+              // Боковое меню — во вложенной теме в тёмном режиме: бордо и золото, как на лендинге.
+              <Theme theme={ayyomTheme} mode="dark">
+                <Navigation />
+              </Theme>
+            }
             banner={
               syncError ? (
                 <Banner
@@ -195,7 +220,19 @@ function Shell() {
               <Route path="/events/new" element={<EventWizard key="new" />} />
               <Route path="/events/:eventId" element={<EventDetail />} />
               <Route path="/events/:eventId/edit" element={<EventWizard key="edit" />} />
-              <Route path="/catalog" element={<Catalog />} />
+              <Route path="/catalog" element={<Navigate to="/catalog/menu" replace />} />
+              <Route path="/catalog/menu" element={<Catalog key="menu" section="menu" />} />
+              <Route path="/catalog/rental" element={<Catalog key="rental" section="rental" />} />
+              <Route path="/catalog/services" element={<Catalog key="services" section="services" />} />
+              <Route path="/catalog/kits" element={<Catalog key="kits" section="kits" />} />
+              <Route path="/stock" element={<StockBalance />} />
+              <Route path="/stock/receipts" element={allowed(can.manageStock, <StockDocs key="receipt" kind="receipt" />)} />
+              <Route path="/stock/writeoffs" element={allowed(can.manageStock, <StockDocs key="writeoff" kind="writeoff" />)} />
+              <Route path="/stock/journal" element={allowed(can.manageStock, <StockJournal />)} />
+              <Route path="/finance/income" element={allowed(can.viewFinance, <Operations key="income" kind="income" />)} />
+              <Route path="/finance/expenses" element={allowed(can.viewFinance, <Operations key="expense" kind="expense" />)} />
+              <Route path="/finance/report" element={allowed(can.viewFinance, <FinanceReport />)} />
+              <Route path="/finance/categories" element={allowed(can.viewFinance, <Categories />)} />
               <Route path="/clients" element={<Clients />} />
               <Route path="/users" element={allowed(can.manageUsers, <Users />)} />
               <Route path="*" element={<Navigate to="/" replace />} />
@@ -216,7 +253,16 @@ function Gate() {
       </Center>
     );
   }
-  if (!user) return <Login />;
+  // Экран входа — в тёмной теме, как первый экран лендинга AYYOM.
+  if (!user) {
+    return (
+      <Theme theme={ayyomTheme} mode="dark">
+        <div className="ayyom-login">
+          <Login />
+        </div>
+      </Theme>
+    );
+  }
   return (
     <StoreProvider key={user.id}>
       <Shell />
@@ -227,7 +273,7 @@ function Gate() {
 export default function App() {
   return (
     <InternationalizationProvider locale="ru-RU" messages={{'ru-RU': ruRU}}>
-      <Theme theme={neutralTheme} mode="light">
+      <Theme theme={ayyomTheme} mode="light">
         <LinkProvider component={AppLink}>
           <AuthProvider>
             <Gate />

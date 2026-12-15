@@ -8,6 +8,7 @@
  * @module
  */
 
+import type * as accounting from "../accounting.js";
 import type * as auth from "../auth.js";
 import type * as authNode from "../authNode.js";
 import type * as data from "../data.js";
@@ -22,6 +23,7 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  accounting: typeof accounting;
   auth: typeof auth;
   authNode: typeof authNode;
   data: typeof data;

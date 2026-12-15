@@ -20,13 +20,16 @@ import type {
   Client,
   Database,
   EventStatus,
+  FinanceCategory,
+  NewFinanceOperation,
+  NewStockDoc,
   Kit,
   Order,
   OrderStatus,
   Reservation,
   ReturnAct,
 } from './types';
-import type {Snapshot} from './backend';
+import type {OperationPatch, Snapshot} from './backend';
 
 const COLLECTIONS: Collection[] = ['catalog', 'kits', 'clients', 'events', 'orders'];
 
@@ -47,6 +50,16 @@ type Store = Database & {
   setEventStatus: (id: string, status: EventStatus) => void;
   saveReturnAct: (eventId: string, act: ReturnAct) => void;
   saveOrder: (order: Order) => void;
+  /**
+   * Учёт идёт сразу через сервер (номера документов и проверки — там), без оптимистичных правок.
+   * Промис отклоняется с понятным текстом ошибки, чтобы диалог мог её показать.
+   */
+  createOperation: (row: NewFinanceOperation) => Promise<void>;
+  updateOperation: (id: string, patch: OperationPatch) => Promise<void>;
+  cancelOperation: (id: string) => Promise<void>;
+  saveCategory: (row: Pick<FinanceCategory, 'id' | 'kind' | 'name' | 'archived'>) => Promise<void>;
+  createStockDoc: (row: NewStockDoc) => Promise<void>;
+  cancelStockDoc: (id: string) => Promise<void>;
   setOrderStatus: (id: string, status: OrderStatus) => void;
 };
 
@@ -258,6 +271,45 @@ export function StoreProvider({children}: {children: ReactNode}) {
     [enqueue],
   );
 
+  /** Прямой вызов сервера в общей очереди записей; после него данные перечитываются. */
+  const serverCall = useCallback((task: () => Promise<void>) => {
+    pending.current += 1;
+    const run = queue.current.then(task);
+    queue.current = run
+      .catch(() => {})
+      .finally(() => {
+        pending.current -= 1;
+        if (pending.current === 0) refreshRef.current?.().catch(() => {});
+      });
+    return run;
+  }, []);
+
+  const createOperation = useCallback(
+    (row: NewFinanceOperation) => serverCall(() => backend.createOperation(row)),
+    [serverCall],
+  );
+  const updateOperation = useCallback(
+    (id: string, patch: OperationPatch) => serverCall(() => backend.updateOperation(id, patch)),
+    [serverCall],
+  );
+  const cancelOperation = useCallback(
+    (id: string) => serverCall(() => backend.cancelOperation(id)),
+    [serverCall],
+  );
+  const saveCategory = useCallback(
+    (row: Pick<FinanceCategory, 'id' | 'kind' | 'name' | 'archived'>) =>
+      serverCall(() => backend.saveCategory(row)),
+    [serverCall],
+  );
+  const createStockDoc = useCallback(
+    (row: NewStockDoc) => serverCall(() => backend.createStockDoc(row)),
+    [serverCall],
+  );
+  const cancelStockDoc = useCallback(
+    (id: string) => serverCall(() => backend.cancelStockDoc(id)),
+    [serverCall],
+  );
+
   const saveOrder = useCallback(
     (order: Order) => update(prev => ({...prev, orders: upsert(prev.orders, order)})),
     [update],
@@ -300,8 +352,20 @@ export function StoreProvider({children}: {children: ReactNode}) {
       saveReturnAct,
       saveOrder,
       setOrderStatus,
+      createOperation,
+      updateOperation,
+      cancelOperation,
+      saveCategory,
+      createStockDoc,
+      cancelStockDoc,
     };
   }, [
+    createOperation,
+    updateOperation,
+    cancelOperation,
+    saveCategory,
+    createStockDoc,
+    cancelStockDoc,
     db,
     user.role,
     user.id,

@@ -51,3 +51,50 @@ export function strip<T extends {_id: unknown; _creationTime: number}>(doc: T) {
   void _creationTime;
   return rest;
 }
+
+/** Следующий номер документа: «П-0001». Счётчик живёт в той же транзакции, номера не повторяются. */
+export async function nextNumber(ctx: MutationCtx, prefix: string): Promise<string> {
+  const counter = await ctx.db
+    .query('counters')
+    .withIndex('by_name', q => q.eq('name', prefix))
+    .unique();
+  const value = (counter?.value ?? 0) + 1;
+  if (counter) await ctx.db.patch(counter._id, {value});
+  else await ctx.db.insert('counters', {name: prefix, value});
+  return `${prefix}-${String(value).padStart(4, '0')}`;
+}
+
+/** Дата на сервере в формате приложения (UTC; для дат документов её задаёт пользователь). */
+export const todayOnServer = () => new Date().toISOString().slice(0, 10);
+
+export const DOC_PREFIX = {
+  income: 'П',
+  expense: 'Р',
+  receipt: 'ПТ',
+  writeoff: 'СП',
+} as const;
+
+/** Статьи по умолчанию. Системные: закупка (для поступлений) и оплата мероприятия. */
+export const DEFAULT_CATEGORIES = [
+  {id: 'cat-event-payment', kind: 'income', name: 'Оплата мероприятия', system: 'event-payment'},
+  {id: 'cat-other-income', kind: 'income', name: 'Прочий доход'},
+  {id: 'cat-purchase', kind: 'expense', name: 'Закупка для склада', system: 'purchase'},
+  {id: 'cat-food', kind: 'expense', name: 'Продукты'},
+  {id: 'cat-salary', kind: 'expense', name: 'Зарплата и подработчики'},
+  {id: 'cat-transport', kind: 'expense', name: 'Транспорт и доставка'},
+  {id: 'cat-rent', kind: 'expense', name: 'Аренда'},
+  {id: 'cat-marketing', kind: 'expense', name: 'Реклама'},
+  {id: 'cat-utilities', kind: 'expense', name: 'Связь и коммунальные'},
+  {id: 'cat-other-expense', kind: 'expense', name: 'Прочие расходы'},
+] as const;
+
+/** Создаёт недостающие статьи по умолчанию; существующие не трогает. */
+export async function ensureDefaultCategories(ctx: MutationCtx) {
+  for (const category of DEFAULT_CATEGORIES) {
+    const existing = await ctx.db
+      .query('financeCategories')
+      .withIndex('by_appId', q => q.eq('id', category.id))
+      .unique();
+    if (!existing) await ctx.db.insert('financeCategories', {...category, archived: false});
+  }
+}

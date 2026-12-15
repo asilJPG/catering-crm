@@ -122,3 +122,78 @@ export const orderFields = {
   eventId: v.union(v.string(), v.null()),
   createdAt: v.string(),
 };
+
+// ── Учёт: касса и склад ──
+
+export const moneyKind = v.union(v.literal('income'), v.literal('expense'));
+export const paymentMethod = v.union(v.literal('cash'), v.literal('card'), v.literal('transfer'));
+export const docStatus = v.union(v.literal('posted'), v.literal('cancelled'));
+export const stockDocKind = v.union(v.literal('receipt'), v.literal('writeoff'));
+
+export const financeCategoryFields = {
+  id: v.string(),
+  kind: moneyKind,
+  name: v.string(),
+  system: v.optional(v.union(v.literal('purchase'), v.literal('event-payment'))),
+  archived: v.boolean(),
+};
+
+export const financeFields = {
+  id: v.string(),
+  number: v.string(),
+  kind: moneyKind,
+  date: v.string(),
+  amount: v.number(),
+  categoryId: v.string(),
+  eventId: v.union(v.string(), v.null()),
+  counterparty: v.string(),
+  method: paymentMethod,
+  comment: v.string(),
+  source: v.union(v.literal('manual'), v.literal('stock')),
+  stockDocId: v.union(v.string(), v.null()),
+  status: docStatus,
+  createdBy: v.optional(v.string()),
+  createdAt: v.string(),
+};
+
+export const stockLineV = v.object({itemId: v.string(), qty: v.number(), unitCost: v.number()});
+
+export const stockDocFields = {
+  id: v.string(),
+  number: v.string(),
+  kind: stockDocKind,
+  date: v.string(),
+  lines: v.array(stockLineV),
+  counterparty: v.string(),
+  reason: v.string(),
+  comment: v.string(),
+  eventId: v.union(v.string(), v.null()),
+  financeId: v.union(v.string(), v.null()),
+  status: docStatus,
+  createdBy: v.optional(v.string()),
+  createdAt: v.string(),
+};
+
+/** Ввод пользователя при создании операции: номер, статус и автора ставит сервер. */
+export const newFinanceV = v.object({
+  id: v.string(),
+  kind: moneyKind,
+  date: v.string(),
+  amount: v.number(),
+  categoryId: v.string(),
+  eventId: v.union(v.string(), v.null()),
+  counterparty: v.string(),
+  method: paymentMethod,
+  comment: v.string(),
+});
+
+export const newStockDocV = v.object({
+  id: v.string(),
+  kind: stockDocKind,
+  date: v.string(),
+  lines: v.array(stockLineV),
+  counterparty: v.string(),
+  reason: v.string(),
+  comment: v.string(),
+  method: paymentMethod,
+});

@@ -1,6 +1,15 @@
 import {ConvexError, v} from 'convex/values';
 import {internalMutation, mutation, query} from './_generated/server';
-import {isPrivileged, requirePrivileged, requireUser, strip, toAppUser} from './lib';
+import {
+  DOC_PREFIX,
+  isPrivileged,
+  nextNumber,
+  requirePrivileged,
+  requireUser,
+  strip,
+  todayOnServer,
+  toAppUser,
+} from './lib';
 import {
   catalogFields,
   clientFields,
@@ -23,14 +32,20 @@ export const snapshot = query({
   args: {token: v.string()},
   handler: async (ctx, {token}) => {
     const user = await requireUser(ctx, token);
-    const [catalog, kits, clients, orders, allEvents, users] = await Promise.all([
-      ctx.db.query('catalog').order('desc').collect(),
-      ctx.db.query('kits').order('desc').collect(),
-      ctx.db.query('clients').order('desc').collect(),
-      ctx.db.query('orders').order('desc').collect(),
-      ctx.db.query('events').order('desc').collect(),
-      ctx.db.query('users').collect(),
-    ]);
+    const privileged = isPrivileged(user);
+    const [catalog, kits, clients, orders, allEvents, users, finance, financeCategories, stockDocs] =
+      await Promise.all([
+        ctx.db.query('catalog').order('desc').collect(),
+        ctx.db.query('kits').order('desc').collect(),
+        ctx.db.query('clients').order('desc').collect(),
+        ctx.db.query('orders').order('desc').collect(),
+        ctx.db.query('events').order('desc').collect(),
+        ctx.db.query('users').collect(),
+        // Касса и склад — только директору и администратору.
+        privileged ? ctx.db.query('finance').order('desc').collect() : [],
+        privileged ? ctx.db.query('financeCategories').collect() : [],
+        privileged ? ctx.db.query('stockDocs').order('desc').collect() : [],
+      ]);
     const visible =
       user.role === 'manager'
         ? allEvents.filter(event => event.createdBy === String(user._id))
@@ -42,6 +57,9 @@ export const snapshot = query({
         clients: clients.map(strip),
         orders: orders.map(strip),
         events: visible.map(strip),
+        finance: finance.map(strip),
+        financeCategories: financeCategories.map(strip),
+        stockDocs: stockDocs.map(strip),
       },
       reservations: reservationsFromEvents(allEvents.map(strip) as unknown as CateringEvent[]),
       people: users.map(toAppUser),
@@ -184,6 +202,7 @@ export const applyReturnAct = mutation({
         throw new ConvexError('В акте возвращено больше, чем выдано');
       }
     }
+    const writeoffLines: {itemId: string; qty: number; unitCost: number}[] = [];
     for (const line of act.lines) {
       const lost = line.issued - line.returned;
       if (lost <= 0) continue;
@@ -192,8 +211,31 @@ export const applyReturnAct = mutation({
         .withIndex('by_appId', q => q.eq('id', line.itemId))
         .unique();
       if (item && item.stock !== null) {
-        await ctx.db.patch(item._id, {stock: Math.max(item.stock - lost, 0)});
+        const qty = Math.min(lost, item.stock);
+        await ctx.db.patch(item._id, {stock: item.stock - qty});
+        if (qty > 0) writeoffLines.push({itemId: line.itemId, qty, unitCost: 0});
       }
+    }
+    // Недостачу по акту фиксируем документом списания: она видна в движении товара.
+    if (writeoffLines.length > 0) {
+      await ctx.db.insert('stockDocs', {
+        id: `act-${event.id}`,
+        number: await nextNumber(ctx, DOC_PREFIX.writeoff),
+        kind: 'writeoff',
+        date: act.date,
+        lines: writeoffLines,
+        counterparty: '',
+        reason: `Не вернулось с мероприятия «${event.title}»`,
+        comment: act.lines
+          .filter(line => line.note)
+          .map(line => line.note)
+          .join('; '),
+        eventId: event.id,
+        financeId: null,
+        status: 'posted',
+        createdBy: String(user._id),
+        createdAt: todayOnServer(),
+      });
     }
     await ctx.db.patch(event._id, {status: 'done', returnAct: act});
   },
@@ -223,6 +265,14 @@ export const remove = mutation({
       if (!event) return;
       if (!isPrivileged(user) && event.createdBy !== String(user._id)) {
         throw new ConvexError('Это мероприятие создал другой сотрудник');
+      }
+      // Деньги не должны терять мероприятие: сначала отмените оплаты и расходы по нему.
+      const linked = await ctx.db
+        .query('finance')
+        .withIndex('by_event', q => q.eq('eventId', event.id))
+        .collect();
+      if (linked.some(op => op.status === 'posted')) {
+        throw new ConvexError('По мероприятию есть оплаты или расходы — сначала отмените их');
       }
       await ctx.db.delete(event._id);
       return;

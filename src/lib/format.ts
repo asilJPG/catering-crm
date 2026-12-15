@@ -1,7 +1,13 @@
 import type {
   CatalogItem,
+  DocStatus,
+  FinanceOperation,
   Kit,
+  MoneyKind,
+  PaymentMethod,
   Reservation,
+  StockDoc,
+  StockDocKind,
   CateringEvent,
   EventFormat,
   EventStatus,
@@ -118,9 +124,14 @@ export type EventTotals = {
   due: number;
 };
 
+/**
+ * Смета мероприятия. `paid` — сумма проведённых приходов по нему (см. `paidFor`):
+ * оплаты ведутся в кассе, поле `prepaid` больше не используется.
+ */
 export function eventTotals(
-  event: Pick<CateringEvent, 'lines' | 'discount' | 'guests' | 'prepaid'>,
+  event: Pick<CateringEvent, 'lines' | 'discount' | 'guests'>,
   catalog: CatalogItem[],
+  paid = 0,
 ): EventTotals {
   const byId = new Map(catalog.map(item => [item.id, item]));
   const byKind: Record<ItemKind, number> = {
@@ -142,7 +153,7 @@ export function eventTotals(
     discountAmount,
     total,
     perGuest: event.guests > 0 ? total / event.guests : 0,
-    due: total - (event.prepaid || 0),
+    due: total - paid,
   };
 }
 
@@ -240,4 +251,66 @@ export function kitPrice(kit: Kit, catalog: CatalogItem[]): number {
     (sum, entry) => sum + (byId.get(entry.itemId)?.price ?? 0) * entry.qty,
     0,
   );
+}
+
+// ── Учёт ──
+
+export const MONEY_KIND_LABEL: Record<MoneyKind, string> = {
+  income: 'Приход',
+  expense: 'Расход',
+};
+
+export const PAYMENT_METHOD_LABEL: Record<PaymentMethod, string> = {
+  cash: 'Наличные',
+  card: 'Карта',
+  transfer: 'Перечисление',
+};
+
+export const PAYMENT_METHOD_OPTIONS = (Object.keys(PAYMENT_METHOD_LABEL) as PaymentMethod[]).map(
+  value => ({value, label: PAYMENT_METHOD_LABEL[value]}),
+);
+
+export const STOCK_DOC_LABEL: Record<StockDocKind, string> = {
+  receipt: 'Поступление',
+  writeoff: 'Списание',
+};
+
+/** Проведённые операции: отменённые в суммах не участвуют. */
+export const posted = <T extends {status: DocStatus}>(rows: T[]) =>
+  rows.filter(row => row.status === 'posted');
+
+/** Сколько клиент заплатил за мероприятие: проведённые приходы по нему. */
+export function paidFor(eventId: string, finance: FinanceOperation[]): number {
+  return posted(finance)
+    .filter(op => op.kind === 'income' && op.eventId === eventId)
+    .reduce((sum, op) => sum + op.amount, 0);
+}
+
+/** Расходы, отнесённые на мероприятие. */
+export function expensesFor(eventId: string, finance: FinanceOperation[]): number {
+  return posted(finance)
+    .filter(op => op.kind === 'expense' && op.eventId === eventId)
+    .reduce((sum, op) => sum + op.amount, 0);
+}
+
+/** Сумма документа склада по ценам закупки. */
+export const stockDocTotal = (doc: Pick<StockDoc, 'lines'>) =>
+  doc.lines.reduce((sum, line) => sum + line.qty * line.unitCost, 0);
+
+/** Месяц в формате YYYY-MM для фильтров и отчётов. */
+export const monthOf = (iso: string) => iso.slice(0, 7);
+
+export function monthLabel(month: string): string {
+  const [y, m] = month.split('-').map(Number);
+  const label = new Date(y, m - 1, 1).toLocaleDateString('ru-RU', {month: 'long', year: 'numeric'});
+  return label.charAt(0).toUpperCase() + label.slice(1);
+}
+
+/** Последние `count` месяцев от текущего, новые первыми. */
+export function recentMonths(count = 12): string[] {
+  const now = new Date();
+  return Array.from({length: count}, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+  });
 }

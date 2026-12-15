@@ -12,6 +12,7 @@ import {
   KIND_ORDER,
   eventEnd,
   eventTotals,
+  paidFor,
   formatDate,
   money,
 } from '../lib/format';
@@ -42,7 +43,7 @@ function Line({label, value, isStrong}: {label: string; value: string; isStrong?
 /** Смета на отдельной странице без меню: «Сохранить PDF» открывает печать, где выбирается PDF. */
 export default function Estimate() {
   const {eventId} = useParams();
-  const {events, clients, catalog, people} = useStore();
+  const {events, clients, catalog, people, finance} = useStore();
   const event = events.find(entry => entry.id === eventId);
 
   if (!event) {
@@ -55,7 +56,9 @@ export default function Estimate() {
   }
 
   const client = clients.find(entry => entry.id === event.clientId);
-  const totals = eventTotals(event, catalog);
+  // Оплаты видит только директор и администратор; менеджеру смета уходит без блока оплат.
+  const paid = paidFor(event.id, finance);
+  const totals = eventTotals(event, catalog, paid);
   const byId = new Map(catalog.map(item => [item.id, item]));
   const manager = people.find(person => person.id === event.createdBy);
   const end = eventEnd(event);
@@ -76,7 +79,7 @@ export default function Estimate() {
         <VStack gap={5}>
           <HStack hAlign="between" vAlign="start" gap={4}>
             <VStack gap={1}>
-              <Heading level={2}>Luma Catering</Heading>
+              <Heading level={2}>AYYOM Catering</Heading>
               <Text type="supporting" color="secondary">
                 Коммерческое предложение
               </Text>
@@ -151,9 +154,9 @@ export default function Estimate() {
             ) : null}
             <Line label="Итого" value={money(totals.total)} isStrong />
             <Line label="Стоимость на гостя" value={money(totals.perGuest)} />
-            {event.prepaid > 0 ? (
+            {paid > 0 ? (
               <>
-                <Line label="Предоплата" value={money(event.prepaid)} />
+                <Line label="Оплачено" value={money(paid)} />
                 <Line label="К оплате" value={money(Math.max(totals.due, 0))} isStrong />
               </>
             ) : null}

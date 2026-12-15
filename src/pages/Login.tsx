@@ -37,9 +37,9 @@ export default function Login() {
           <HStack gap={3} vAlign="center">
             <NavIcon icon={<Icon icon={SparklesIcon} size="sm" />} />
             <VStack gap={0.5}>
-              <Heading level={3}>Luma Catering</Heading>
+              <Heading level={2}>AYYOM</Heading>
               <Text type="supporting" color="secondary">
-                Вход для сотрудников
+                CRM кейтеринга · вход для сотрудников
               </Text>
             </VStack>
           </HStack>

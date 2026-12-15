@@ -43,11 +43,26 @@ import type {CatalogItem, ItemKind} from '../lib/types';
 
 const hasStock = (kind: ItemKind) => kind === 'furniture' || kind === 'equipment';
 
-export default function Catalog() {
+/** Разделы справочника: у каждого свой пункт меню. */
+export type CatalogSection = 'menu' | 'rental' | 'services' | 'kits';
+
+const SECTIONS: Record<CatalogSection, {title: string; subtitle: string; kinds: ItemKind[]}> = {
+  menu: {title: 'Меню', subtitle: 'Блюда и напитки с ценами, описаниями и фото', kinds: ['dish']},
+  rental: {
+    title: 'Мебель и посуда',
+    subtitle: 'Всё, что выдаётся на мероприятия со склада: цены аренды и общий остаток',
+    kinds: ['furniture', 'equipment'],
+  },
+  services: {title: 'Персонал и услуги', subtitle: 'Официанты, повара, доставка и монтаж', kinds: ['service']},
+  kits: {title: 'Комплекты мебели', subtitle: 'Готовые наборы: выбираются в мероприятие целиком', kinds: []},
+};
+
+export default function Catalog({section}: {section: CatalogSection}) {
+  const config = SECTIONS[section];
   const {catalog, reservations, saveCatalogItem, removeCatalogItem} = useStore();
   const today = todayISO();
   const {can} = useCurrentUser();
-  const [tab, setTab] = useState<ItemKind | 'kits'>('dish');
+  const [tab, setTab] = useState<ItemKind | 'kits'>(config.kinds[0] ?? 'kits');
   const kind: ItemKind = tab === 'kits' ? 'furniture' : tab;
   const [query, setQuery] = useState('');
   const [draft, setDraft] = useState<CatalogItem | null>(null);
@@ -194,12 +209,8 @@ export default function Catalog() {
 
   return (
     <PageFrame
-      title="Каталог"
-      subtitle={
-        can.editCatalog
-          ? 'Всё, что можно добавить в мероприятие: блюда, мебель, посуда, персонал'
-          : 'Каталог и остатки склада — только просмотр'
-      }
+      title={config.title}
+      subtitle={can.editCatalog ? config.subtitle : `${config.subtitle}. Только просмотр`}
       actions={
         can.editCatalog && tab !== 'kits' ? (
           <Button
@@ -210,12 +221,13 @@ export default function Catalog() {
           />
         ) : undefined
       }>
-      <TabList value={tab} onChange={value => setTab(value as ItemKind | 'kits')}>
-        {KIND_ORDER.map(value => (
-          <Tab key={value} value={value} label={KIND_LABEL[value]} />
-        ))}
-        <Tab value="kits" label="Комплекты" />
-      </TabList>
+      {config.kinds.length > 1 ? (
+        <TabList value={tab} onChange={value => setTab(value as ItemKind)}>
+          {config.kinds.map(value => (
+            <Tab key={value} value={value} label={KIND_LABEL[value]} />
+          ))}
+        </TabList>
+      ) : null}
 
       {tab === 'kits' ? <KitsManager canEdit={can.editCatalog} /> : null}
 

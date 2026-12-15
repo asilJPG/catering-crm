@@ -24,7 +24,6 @@ import {FormDialog} from '../components/FormDialog';
 import {ItemGallery} from '../components/ItemGallery';
 import {PageFrame} from '../components/PageFrame';
 import {
-  CURRENCY,
   FORMAT_LABEL,
   FORMAT_OPTIONS,
   KIND_LABEL,
@@ -402,9 +401,6 @@ export default function EventWizard() {
             <Divider />
             <SummaryRow label="Итого" value={money(totals.total)} isStrong />
             <SummaryRow label="На гостя" value={money(totals.perGuest)} />
-            {form.prepaid > 0 ? (
-              <SummaryRow label="К доплате" value={money(Math.max(totals.due, 0))} />
-            ) : null}
             {dishLines.length > 0 ? (
               <>
                 <Divider />
@@ -653,13 +649,6 @@ export default function EventWizard() {
                         units="%"
                         value={form.discount}
                         onChange={discount => patch({discount})}
-                      />
-                      <NumberInput
-                        label="Предоплата"
-                        min={0}
-                        units={CURRENCY}
-                        value={form.prepaid}
-                        onChange={prepaid => patch({prepaid})}
                       />
                     </Grid>
                   </VStack>

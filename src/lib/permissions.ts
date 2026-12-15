@@ -22,5 +22,8 @@ export function permissionsFor(role: Role) {
     /** Заводит новых клиентов — нужно менеджеру, чтобы оформить мероприятие. */
     addClients: true,
     manageUsers: role === 'admin',
+    /** Касса, отчёты и складские документы — только директор и администратор. */
+    viewFinance: isPrivileged,
+    manageStock: isPrivileged,
   };
 }

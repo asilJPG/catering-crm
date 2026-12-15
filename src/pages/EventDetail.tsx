@@ -8,6 +8,7 @@ import {Divider} from '@astryxdesign/core/Divider';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {Grid} from '@astryxdesign/core/Grid';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
+import {Link} from '@astryxdesign/core/Link';
 import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
 import {ProgressBar} from '@astryxdesign/core/ProgressBar';
 import {Selector} from '@astryxdesign/core/Selector';
@@ -23,14 +24,20 @@ import {
   KIND_LABEL,
   KIND_ORDER,
   eventEnd,
+  MONEY_KIND_LABEL,
   eventTotals,
+  expensesFor,
   formatDate,
+  formatDateShort,
   isReserving,
+  paidFor,
   shortagesFor,
   money,
 } from '../lib/format';
 import {useStore} from '../lib/store';
-import type {EventStatus} from '../lib/types';
+import {useCurrentUser} from '../lib/auth';
+import type {EventStatus, MoneyKind} from '../lib/types';
+import {OperationDialog} from '../components/OperationDialog';
 
 type Row = {
   id: string;
@@ -92,8 +99,19 @@ function MoneyRow({
 export default function EventDetail() {
   const {eventId} = useParams();
   const navigate = useNavigate();
-  const {events, reservations, clients, catalog, setEventStatus, removeEvent, saveReturnAct} =
-    useStore();
+  const {
+    events,
+    reservations,
+    clients,
+    catalog,
+    finance,
+    financeCategories,
+    setEventStatus,
+    removeEvent,
+    saveReturnAct,
+  } = useStore();
+  const {can} = useCurrentUser();
+  const [operationKind, setOperationKind] = useState<MoneyKind | null>(null);
   const [isRemoving, setIsRemoving] = useState(false);
   const [shortages, setShortages] = useState<string[] | null>(null);
   const [isActOpen, setIsActOpen] = useState(false);
@@ -114,7 +132,14 @@ export default function EventDetail() {
   }
 
   const client = clients.find(entry => entry.id === event.clientId);
-  const totals = eventTotals(event, catalog);
+  // Оплаты — это проведённые приходы по мероприятию; менеджер их не видит (finance для него пуст).
+  const paid = paidFor(event.id, finance);
+  const eventExpenses = expensesFor(event.id, finance);
+  const totals = eventTotals(event, catalog, paid);
+  const eventOps = finance
+    .filter(op => op.eventId === event.id)
+    .sort((a, b) => b.date.localeCompare(a.date));
+  const categoryName = new Map(financeCategories.map(category => [category.id, category.name]));
   const byId = new Map(catalog.map(item => [item.id, item]));
   const stockIds = new Set(catalog.filter(item => item.stock !== null).map(item => item.id));
   const hasStockLines = stockLines(event, stockIds).length > 0;
@@ -250,15 +275,88 @@ export default function EventDetail() {
             <Divider />
             <MoneyRow label="Итого" value={money(totals.total)} isStrong />
             <MoneyRow label="На гостя" value={money(totals.perGuest)} />
-            <ProgressBar
-              label={`Оплачено ${money(event.prepaid)}, осталось ${money(Math.max(totals.due, 0))}`}
-              value={Math.min(event.prepaid, totals.total)}
-              max={Math.max(totals.total, 1)}
-              variant={totals.due <= 0 ? 'success' : 'accent'}
-            />
+            {can.viewFinance ? (
+              <ProgressBar
+                label={`Оплачено ${money(paid)}, осталось ${money(Math.max(totals.due, 0))}`}
+                value={Math.min(paid, totals.total)}
+                max={Math.max(totals.total, 1)}
+                variant={totals.due <= 0 ? 'success' : 'accent'}
+              />
+            ) : null}
           </VStack>
         </Card>
       </Grid>
+
+      {can.viewFinance ? (
+        <Card>
+          <VStack gap={3}>
+            <HStack hAlign="between" vAlign="center" wrap="wrap" gap={3}>
+              <Heading level={3}>Оплаты и расходы</Heading>
+              <HStack gap={2}>
+                <Button label="Добавить расход" variant="secondary" size="sm" onClick={() => setOperationKind('expense')} />
+                <Button label="Внести оплату" variant="primary" size="sm" onClick={() => setOperationKind('income')} />
+              </HStack>
+            </HStack>
+            <Grid columns={{minWidth: 160, repeat: 'fit'}} gap={3}>
+              <MoneyRow label="Оплачено клиентом" value={money(paid)} isStrong />
+              <MoneyRow label="Осталось получить" value={money(Math.max(totals.due, 0))} />
+              <MoneyRow label="Расходы по мероприятию" value={money(eventExpenses)} />
+              <MoneyRow label="Прибыль по смете" value={money(totals.total - eventExpenses)} isStrong />
+            </Grid>
+            {eventOps.length > 0 ? (
+              <Table
+                data={eventOps}
+                idKey="id"
+                density="compact"
+                columns={[
+                  {
+                    key: 'number',
+                    header: '№',
+                    width: pixel(90),
+                    renderCell: op => (
+                      <Link href={`/print/finance/${op.id}`}>{op.number}</Link>
+                    ),
+                  },
+                  {key: 'date', header: 'Дата', width: pixel(110), renderCell: op => formatDateShort(op.date)},
+                  {
+                    key: 'kind',
+                    header: 'Тип',
+                    width: pixel(110),
+                    renderCell: op => (
+                      <Badge variant={op.kind === 'income' ? 'success' : 'warning'} label={MONEY_KIND_LABEL[op.kind]} />
+                    ),
+                  },
+                  {
+                    key: 'categoryId',
+                    header: 'Статья',
+                    width: proportional(2, {minWidth: 160}),
+                    renderCell: op => categoryName.get(op.categoryId) ?? '—',
+                  },
+                  {
+                    key: 'amount',
+                    header: 'Сумма',
+                    width: pixel(150),
+                    align: 'end',
+                    renderCell: op => (
+                      <Text type="body" hasStrikethrough={op.status === 'cancelled'} hasTabularNumbers>
+                        {money(op.amount)}
+                      </Text>
+                    ),
+                  },
+                ]}
+              />
+            ) : (
+              <Text type="supporting" color="secondary">
+                Оплат и расходов по мероприятию пока нет.
+              </Text>
+            )}
+          </VStack>
+        </Card>
+      ) : null}
+
+      {operationKind ? (
+        <OperationDialog kind={operationKind} eventId={event.id} onClose={() => setOperationKind(null)} />
+      ) : null}
 
       {act ? (
         <Card>

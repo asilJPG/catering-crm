@@ -3,6 +3,7 @@ import type {
   DocStatus,
   FinanceOperation,
   Kit,
+  MenuFormat,
   MoneyKind,
   PaymentMethod,
   Reservation,
@@ -87,6 +88,16 @@ export const FORMAT_LABEL: Record<EventFormat, string> = {
   corporate: 'Корпоратив',
   bbq: 'Барбекю',
 };
+
+/** Форматы, по которым делится меню: банкет, фуршет, кофе-брейк. */
+export const MENU_FORMATS: MenuFormat[] = ['banquet', 'buffet', 'coffee_break'];
+
+/**
+ * Форматы блюда. Если поле никогда не заполняли (старые блюда), считаем, что блюдо подходит ко всем
+ * форматам: так меню на сайте не пустеет после выкладки. Явный пустой список — «не показывать на сайте».
+ */
+export const dishFormats = (item: Pick<CatalogItem, 'formats'>): MenuFormat[] =>
+  item.formats ?? MENU_FORMATS;
 
 export const FORMAT_OPTIONS = (
   Object.keys(FORMAT_LABEL) as EventFormat[]

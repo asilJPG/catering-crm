@@ -1,5 +1,5 @@
 import {ConvexError, v} from 'convex/values';
-import {internalMutation, mutation, query} from './_generated/server';
+import {internalMutation, internalQuery, mutation, query} from './_generated/server';
 import {
   DOC_PREFIX,
   isPrivileged,
@@ -18,9 +18,9 @@ import {
   orderFields,
   returnActV,
 } from './validators';
-import {isReserving, reservationsFromEvents, shortagesFor} from '../src/lib/format';
+import {dishFormats, isReserving, reservationsFromEvents, shortagesFor} from '../src/lib/format';
 import {createSeed} from '../src/lib/seed';
-import type {CatalogItem, CateringEvent} from '../src/lib/types';
+import type {CatalogItem, CateringEvent, MenuFormat} from '../src/lib/types';
 
 // Все правила доступа и проверки склада выполняются здесь, на сервере: интерфейс только отражает их.
 
@@ -283,6 +283,46 @@ export const remove = mutation({
       .withIndex('by_appId', q => q.eq('id', id))
       .unique();
     if (doc) await ctx.db.delete(doc._id);
+  },
+});
+
+/**
+ * Что публикуется на лендинге (адреса `/landing/menu*` в convex/http.ts):
+ *  - блюда с хотя бы одним форматом (`dishFormats`; явный пустой список скрывает блюдо);
+ *  - мебель, посуда и оборудование, персонал и услуги — как справочник цен.
+ * Порядок — как в каталоге. Фото отдаётся отдельным адресом (`imageId`): они хранятся как data URL
+ * и сильно раздули бы список.
+ */
+const isPublished = (item: {kind: string; formats?: string[]}) =>
+  item.kind !== 'dish' || dishFormats(item as {formats?: MenuFormat[]}).length > 0;
+
+export const publicMenu = internalQuery({
+  args: {},
+  handler: async ctx => {
+    const items = await ctx.db.query('catalog').order('asc').collect();
+    return items.filter(isPublished).map(item => ({
+      id: item.id,
+      kind: item.kind,
+      category: item.category,
+      name: item.name,
+      description: item.description ?? '',
+      unit: item.unit,
+      price: item.price,
+      formats: item.kind === 'dish' ? dishFormats(item) : null,
+      imageId: item.image ? item.id : null,
+    }));
+  },
+});
+
+/** Фото позиции по её id (data URL) для адреса `/landing/menu/image/<id>`; только опубликованные позиции. */
+export const publicMenuImage = internalQuery({
+  args: {id: v.string()},
+  handler: async (ctx, {id}) => {
+    const item = await ctx.db
+      .query('catalog')
+      .withIndex('by_appId', q => q.eq('id', id))
+      .unique();
+    return item && item.image && isPublished(item) ? item.image : null;
   },
 });
 

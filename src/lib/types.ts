@@ -30,6 +30,9 @@ export type Reservation = {
   endDate: string;
 };
 
+/** Форматы мероприятий, под которые подбирается меню (совпадают с разделами лендинга). */
+export type MenuFormat = 'banquet' | 'buffet' | 'coffee_break';
+
 export type CatalogItem = {
   id: string;
   kind: ItemKind;
@@ -39,6 +42,11 @@ export type CatalogItem = {
   description?: string;
   /** Фото позиции (data URL, сжатое при загрузке). */
   image?: string;
+  /**
+   * Для блюд: к каким форматам относится (можно несколько). Пустой список — блюдо
+   * не публикуется на лендинге.
+   */
+  formats?: MenuFormat[];
   unit: string;
   price: number;
   /** Сколько единиц есть на складе. Для блюд и услуг не используется. */

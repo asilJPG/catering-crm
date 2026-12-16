@@ -40,6 +40,8 @@ export const assignableRole = role;
 
 const qtyLine = v.object({itemId: v.string(), qty: v.number()});
 
+export const menuFormat = v.union(v.literal('banquet'), v.literal('buffet'), v.literal('coffee_break'));
+
 export const catalogFields = {
   id: v.string(),
   kind: itemKind,
@@ -47,6 +49,7 @@ export const catalogFields = {
   name: v.string(),
   description: v.optional(v.string()),
   image: v.optional(v.string()),
+  formats: v.optional(v.array(menuFormat)),
   unit: v.string(),
   price: v.number(),
   /** Число для мебели и посуды, null для блюд и услуг. */

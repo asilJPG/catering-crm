@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {Badge} from '@astryxdesign/core/Badge';
+import {MultiSelector} from '@astryxdesign/core/MultiSelector';
 import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
@@ -29,7 +30,10 @@ import {PageFrame} from '../components/PageFrame';
 import {useCurrentUser} from '../lib/auth';
 import {
   CURRENCY,
+  dishFormats,
+  FORMAT_LABEL,
   KIND_LABEL,
+  MENU_FORMATS,
   KIND_ORDER,
   money,
   newId,
@@ -39,7 +43,7 @@ import {
 import {fileToDataUrl} from '../lib/image';
 import {useStore} from '../lib/store';
 import {visualFor} from '../lib/visual';
-import type {CatalogItem, ItemKind} from '../lib/types';
+import type {CatalogItem, ItemKind, MenuFormat} from '../lib/types';
 
 const hasStock = (kind: ItemKind) => kind === 'furniture' || kind === 'equipment';
 
@@ -96,6 +100,8 @@ export default function Catalog({section}: {section: CatalogSection}) {
       unit: kind === 'dish' ? 'порц.' : kind === 'service' ? 'чел.' : 'шт.',
       price: 0,
       stock: hasStock(kind) ? 0 : null,
+      // Новое блюдо по умолчанию подходит ко всем форматам; лишнее снимают в форме.
+      ...(kind === 'dish' ? {formats: [...MENU_FORMATS]} : {}),
     });
 
   const patch = (changes: Partial<CatalogItem>) =>
@@ -140,6 +146,21 @@ export default function Catalog({section}: {section: CatalogSection}) {
       ),
     },
     {key: 'category', header: 'Категория', width: proportional(2, {minWidth: 160})},
+    ...(kind === 'dish'
+      ? [
+          {
+            key: 'formats',
+            header: 'Форматы',
+            width: proportional(2, {minWidth: 190}),
+            renderCell: item => {
+              const formats = dishFormats(item);
+              if (formats.length === 0) return <Badge variant="neutral" label="Не на сайте" />;
+              if (formats.length === MENU_FORMATS.length) return 'Все форматы';
+              return formats.map(format => FORMAT_LABEL[format]).join(', ');
+            },
+          } satisfies TableColumn<CatalogItem>,
+        ]
+      : []),
     {key: 'unit', header: 'Ед.', width: pixel(90)},
     {
       key: 'price',
@@ -326,6 +347,19 @@ export default function Catalog({section}: {section: CatalogSection}) {
                   }}
                 />
               </VStack>
+            ) : null}
+            {draft.kind === 'dish' ? (
+              <MultiSelector
+                label="К каким форматам относится блюдо"
+                description="Можно выбрать один, два или все три. Если не выбрано ничего, блюдо на сайте не показывается."
+                placeholder="Выберите форматы"
+                triggerDisplay="labels"
+                hasSelectAll
+                selectAllLabel="Все форматы"
+                options={MENU_FORMATS.map(format => ({value: format, label: FORMAT_LABEL[format]}))}
+                value={dishFormats(draft)}
+                onChange={values => patch({formats: values as MenuFormat[]})}
+              />
             ) : null}
             {draft.kind === 'dish' || draft.kind === 'furniture' ? (
               <TextArea

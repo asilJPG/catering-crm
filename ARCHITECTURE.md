@@ -215,3 +215,9 @@ Convex: 36 серверных проверок (права, склад, акт, 
 ## Заявки с лендинга
 
 `convex/http.ts`: `POST https://scintillating-minnow-984.eu-west-1.convex.site/landing/order`, заголовок `Authorization: Bearer <LANDING_ORDERS_SECRET>` (задан в prod-базе; у лендинга то же значение в `CRM_ORDERS_SECRET`). Поля: `name`, `phone`, `date` (YYYY-MM-DD), `guests`, `occasion`, `comment`. Вызов только с сервера лендинга (CORS не включён). Работает после деплоя функций в prod.
+
+### Меню для лендинга
+
+`GET https://scintillating-minnow-984.eu-west-1.convex.site/landing/menu` — **открытый** адрес без секрета (те же меню и цены, что на сайте; `Access-Control-Allow-Origin: *`, `Cache-Control: public, max-age=60`). Ответ: `{currency: 'UZS', formats: [{id, label}], sections: [{id, name, type: 'menu'|'service', group: 'menu'|'furniture'|'tableware'|'staff', items: [{id, name, description, unit, price, formats?, imageUrl}]}]}`. Разделы — это категории каталога в порядке появления; `id` раздела — транслит категории (`slugify` в `convex/lib.ts`). Фото: `GET /landing/menu/image/<id>` (в каталоге они лежат как data URL).
+
+Публикуется: блюда с хотя бы одним форматом, а также вся мебель, посуда и оборудование, персонал и услуги. Формат блюда — поле `CatalogItem.formats` (банкет, фуршет, кофе-брейк; несколько сразу, выбирается выпадающим списком в карточке блюда). **Не заданное поле = «все форматы»** (`dishFormats` в `format.ts`), явный пустой список = «не показывать на сайте». Код: `convex/http.ts`, `data.publicMenu`, `data.publicMenuImage`.

@@ -71,6 +71,25 @@ export function createConvexBackend(url: string): Backend {
   // Convex не принимает undefined в полях: убираем их, как это делает JSON.
   const clean = <T,>(row: T): T => JSON.parse(JSON.stringify(row));
 
+  // Сервер без таблицы настроек (функции Convex ещё не обновлены `npx convex deploy`) не знает
+  // новых полей: отправляем ему строки без них, чтобы сохранение не падало.
+  let serverHasSettings = true;
+  const seen = (snapshot: unknown) => {
+    serverHasSettings = !!snapshot && typeof snapshot === 'object' && 'settings' in snapshot;
+    return snapshot as Snapshot;
+  };
+  const compatible = (collection: Collection, row: {id: string}) => {
+    if (serverHasSettings) return row;
+    const {menus: _menus, menuType: _menuType, ...rest} = row as {
+      id: string;
+      menus?: unknown;
+      menuType?: unknown;
+    };
+    void _menus;
+    void _menuType;
+    return collection === 'catalog' || collection === 'events' ? rest : row;
+  };
+
   return {
 
     async getSession() {
@@ -100,20 +119,20 @@ export function createConvexBackend(url: string): Backend {
     },
 
     async loadSnapshot() {
-      return (await run(client.query(api.data.snapshot, {token: token()}))) as unknown as Snapshot;
+      return seen(await run(client.query(api.data.snapshot, {token: token()})));
     },
 
     subscribe(onChange) {
       return client.onUpdate(
         api.data.snapshot,
         {token: token()},
-        snapshot => onChange(snapshot as unknown as Snapshot),
+        snapshot => onChange(seen(snapshot)),
         () => {},
       );
     },
 
     async upsert(collection: Collection, row) {
-      const args = {token: token(), row: clean(row)} as never;
+      const args = {token: token(), row: clean(compatible(collection, row))} as never;
       switch (collection) {
         case 'catalog':
           await run(client.mutation(api.data.saveCatalogItem, args));
@@ -170,6 +189,11 @@ export function createConvexBackend(url: string): Backend {
     },
 
     async saveSettings(row: AppSettings) {
+      if (!serverHasSettings) {
+        throw new Error(
+          'Сервер ещё не обновлён: настройки сохранятся после `npx convex deploy`.',
+        );
+      }
       await run(
         client.mutation(api.data.saveSettings, {
           token: token(),

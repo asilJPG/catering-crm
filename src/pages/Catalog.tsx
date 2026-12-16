@@ -45,6 +45,8 @@ import {useStore} from '../lib/store';
 import {visualFor} from '../lib/visual';
 import type {CatalogItem, ItemKind, MenuFormat} from '../lib/types';
 
+const ALL_CATEGORIES = '__all__';
+
 const hasStock = (kind: ItemKind) => kind === 'furniture' || kind === 'equipment';
 
 /** Разделы справочника: у каждого свой пункт меню. */
@@ -72,9 +74,23 @@ export default function Catalog({section}: {section: CatalogSection}) {
   const [draft, setDraft] = useState<CatalogItem | null>(null);
   const [toRemove, setToRemove] = useState<CatalogItem | null>(null);
 
+  const [category, setCategory] = useState(ALL_CATEGORIES);
+  // Категории — в порядке каталога (снимок приходит новыми первыми, поэтому разворачиваем),
+  // с числом позиций: из них строятся вкладки над таблицей.
+  const categoryCounts = new Map<string, number>();
+  for (const item of [...catalog].reverse()) {
+    if (item.kind !== kind) continue;
+    categoryCounts.set(item.category, (categoryCounts.get(item.category) ?? 0) + 1);
+  }
+  const categories = [...categoryCounts.keys()];
+  const kindTotal = [...categoryCounts.values()].reduce((sum, count) => sum + count, 0);
+  // Выбранной категории могло не остаться (например, после удаления последней позиции) — тогда «Все».
+  const activeCategory = categoryCounts.has(category) ? category : ALL_CATEGORIES;
+
   const needle = query.trim().toLowerCase();
   const visible = catalog
     .filter(item => item.kind === kind)
+    .filter(item => activeCategory === ALL_CATEGORIES || item.category === activeCategory)
     .filter(
       item =>
         !needle ||
@@ -87,9 +103,6 @@ export default function Catalog({section}: {section: CatalogSection}) {
         a.name.localeCompare(b.name, 'ru'),
     );
 
-  const categories = [
-    ...new Set(catalog.filter(item => item.kind === kind).map(item => item.category)),
-  ];
 
   const startNew = () =>
     setDraft({
@@ -243,7 +256,12 @@ export default function Catalog({section}: {section: CatalogSection}) {
         ) : undefined
       }>
       {config.kinds.length > 1 ? (
-        <TabList value={tab} onChange={value => setTab(value as ItemKind)}>
+        <TabList
+          value={tab}
+          onChange={value => {
+            setTab(value as ItemKind);
+            setCategory(ALL_CATEGORIES);
+          }}>
           {config.kinds.map(value => (
             <Tab key={value} value={value} label={KIND_LABEL[value]} />
           ))}
@@ -251,6 +269,36 @@ export default function Catalog({section}: {section: CatalogSection}) {
       ) : null}
 
       {tab === 'kits' ? <KitsManager canEdit={can.editCatalog} /> : null}
+
+      {tab !== 'kits' && categories.length > 1 ? (
+        <TabList
+          value={activeCategory}
+          onChange={setCategory}
+          overflow="scroll"
+          size="sm">
+          <Tab
+            value={ALL_CATEGORIES}
+            label="Все"
+            endContent={
+              <Text type="supporting" color="secondary">
+                {kindTotal}
+              </Text>
+            }
+          />
+          {categories.map(name => (
+            <Tab
+              key={name}
+              value={name}
+              label={name}
+              endContent={
+                <Text type="supporting" color="secondary">
+                  {categoryCounts.get(name)}
+                </Text>
+              }
+            />
+          ))}
+        </TabList>
+      ) : null}
 
       {tab !== 'kits' ? (
       <HStack>

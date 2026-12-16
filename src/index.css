@@ -73,7 +73,7 @@ body,
 /* Каталог: папки слева, список позиций справа; на узком экране друг под другом. */
 .catalog-layout {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
+  grid-template-columns: 220px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }

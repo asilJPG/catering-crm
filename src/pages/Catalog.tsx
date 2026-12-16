@@ -165,7 +165,7 @@ export default function Catalog({section}: {section: CatalogSection}) {
           {
             key: 'image',
             header: '',
-            width: pixel(72),
+            width: pixel(56),
             renderCell: item =>
               item.image ? (
                 <Thumbnail src={item.image} alt={item.name} label={item.name} />
@@ -178,49 +178,52 @@ export default function Catalog({section}: {section: CatalogSection}) {
     {
       key: 'name',
       header: 'Название',
-      width: proportional(3, {minWidth: 240}),
-      renderCell: item => (
-        <Text type="body" weight="medium">
-          {item.name}
-        </Text>
-      ),
+      width: proportional(3, {minWidth: 90}),
+      renderCell: item => {
+        // Папка, форматы и выход живут второй строкой под названием: так таблица
+        // умещается в ширину экрана и не прокручивается вбок.
+        const meta: string[] = [];
+        if (activeCategory === ALL_CATEGORIES && item.category) meta.push(item.category);
+        if (kind === 'dish') {
+          const formats = dishFormats(item);
+          meta.push(
+            formats.length === 0
+              ? 'Не на сайте'
+              : formats.length === MENU_FORMATS.length
+                ? 'Все форматы'
+                : formats.map(format => FORMAT_LABEL[format]).join(', '),
+          );
+          if (item.weight) meta.push(`${item.weight} г`);
+        }
+        return (
+          <VStack gap={0}>
+            <Text type="body" weight="medium">
+              {item.name}
+            </Text>
+            {meta.length > 0 && (
+              <Text type="supporting" color="secondary">
+                {meta.join(' · ')}
+              </Text>
+            )}
+          </VStack>
+        );
+      },
     },
-    {key: 'category', header: 'Папка', width: proportional(2, {minWidth: 160})},
-    ...(kind === 'dish'
-      ? [
-          {
-            key: 'formats',
-            header: 'Форматы',
-            width: proportional(2, {minWidth: 190}),
-            renderCell: item => {
-              const formats = dishFormats(item);
-              if (formats.length === 0) return <Badge variant="neutral" label="Не на сайте" />;
-              if (formats.length === MENU_FORMATS.length) return 'Все форматы';
-              return formats.map(format => FORMAT_LABEL[format]).join(', ');
-            },
-          } satisfies TableColumn<CatalogItem>,
-        ]
-      : []),
-    {key: 'unit', header: 'Ед.', width: pixel(90)},
-    ...(kind === 'dish'
-      ? [
-          {
-            key: 'weight',
-            header: 'Выход',
-            width: pixel(90),
-            align: 'end',
-            renderCell: item => (item.weight ? `${item.weight} г` : '—'),
-          } satisfies TableColumn<CatalogItem>,
-        ]
-      : []),
     ...(kind !== 'product'
       ? [
           {
             key: 'price',
             header: 'Цена',
-            width: pixel(130),
+            width: pixel(104),
             align: 'end',
-            renderCell: item => money(item.price),
+            renderCell: item => (
+              <VStack gap={0} hAlign="end">
+                <Text type="body">{money(item.price)}</Text>
+                <Text type="supporting" color="secondary">
+                  за {item.unit}
+                </Text>
+              </VStack>
+            ),
           } satisfies TableColumn<CatalogItem>,
         ]
       : []),
@@ -230,7 +233,7 @@ export default function Catalog({section}: {section: CatalogSection}) {
           {
             key: 'cost',
             header: 'Себестоимость',
-            width: pixel(190),
+            width: pixel(120),
             align: 'end',
             renderCell: item => {
               if (!item.techCard || item.techCard.lines.length === 0) {
@@ -249,14 +252,14 @@ export default function Catalog({section}: {section: CatalogSection}) {
           {
             key: 'stock',
             header: 'Остаток',
-            width: pixel(120),
+            width: pixel(96),
             align: 'end',
             renderCell: item => `${item.stock ?? 0} ${item.unit}`,
           } satisfies TableColumn<CatalogItem>,
           {
             key: 'costPrice',
             header: 'Себестоимость',
-            width: pixel(160),
+            width: pixel(120),
             align: 'end',
             renderCell: item =>
               item.costPrice ? `${money(item.costPrice)} / ${item.unit}` : <Badge variant="neutral" label="Нет цены" />,
@@ -267,30 +270,19 @@ export default function Catalog({section}: {section: CatalogSection}) {
       ? [
           {
             key: 'stock',
-            header: 'Всего',
-            width: pixel(90),
-            align: 'end',
-            renderCell: item => item.stock ?? '—',
-          } satisfies TableColumn<CatalogItem>,
-          {
-            key: 'reserved',
-            header: 'Занято сегодня',
-            width: pixel(140),
-            align: 'end',
-            renderCell: item => reservedOnDay(reservations, item.id, today),
-          } satisfies TableColumn<CatalogItem>,
-          {
-            key: 'free',
-            header: 'Свободно сегодня',
-            width: pixel(150),
+            header: 'Свободно',
+            width: pixel(118),
             align: 'end',
             renderCell: item => {
-              const free = (item.stock ?? 0) - reservedOnDay(reservations, item.id, today);
+              const reserved = reservedOnDay(reservations, item.id, today);
+              const free = (item.stock ?? 0) - reserved;
               return (
-                <Badge
-                  variant={free <= 0 ? 'error' : 'neutral'}
-                  label={String(free)}
-                />
+                <VStack gap={0} hAlign="end">
+                  <Badge variant={free <= 0 ? 'error' : 'neutral'} label={String(free)} />
+                  <Text type="supporting" color="secondary">
+                    из {item.stock ?? '—'}, занято {reserved}
+                  </Text>
+                </VStack>
               );
             },
           } satisfies TableColumn<CatalogItem>,
@@ -299,7 +291,7 @@ export default function Catalog({section}: {section: CatalogSection}) {
     {
       key: 'actions',
       header: '',
-      width: pixel(100),
+      width: pixel(72),
       align: 'end',
       renderCell: item => (
         <HStack gap={1} hAlign="end">

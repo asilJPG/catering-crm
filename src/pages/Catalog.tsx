@@ -109,7 +109,8 @@ export default function Catalog({section}: {section: CatalogSection}) {
     setDraft({
       id: '',
       kind,
-      category: categories[0] ?? '',
+      // Открыта вкладка категории — новая позиция создаётся сразу в ней.
+      category: activeCategory !== ALL_CATEGORIES ? activeCategory : (categories[0] ?? ''),
       name: '',
       unit: kind === 'dish' ? 'порц.' : kind === 'service' ? 'чел.' : 'шт.',
       price: 0,

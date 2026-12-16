@@ -199,7 +199,8 @@ export const createStockDoc = mutation({
             : 'Количество должно быть целым и больше нуля',
         );
       }
-      if (row.kind === 'writeoff' && line.qty > item.stock) {
+      // Продукты можно списать в минус (интерфейс спрашивает подтверждение); остальное — только в пределах остатка.
+      if (row.kind === 'writeoff' && item.kind !== 'product' && line.qty > item.stock) {
         throw new ConvexError(`Нельзя списать ${line.qty}: на складе «${item.name}» только ${item.stock}`);
       }
       items.push({item, line});
@@ -212,12 +213,14 @@ export const createStockDoc = mutation({
 
     for (const {item, line} of items) {
       const delta = row.kind === 'receipt' ? line.qty : -line.qty;
+      // Остаток продукта может уходить в минус (списание по тех. картам раньше прихода): приход его гасит.
+      const next = (item.stock ?? 0) + delta;
       const patch: {stock: number; costPrice?: number} = {
-        stock: round3(Math.max((item.stock ?? 0) + delta, 0)),
+        stock: round3(item.kind === 'product' ? next : Math.max(next, 0)),
       };
       // Себестоимость продукта — средневзвешенная по приходам: (остаток × старая + приход × новая) / сумма.
       if (row.kind === 'receipt' && item.kind === 'product' && line.unitCost > 0) {
-        const have = item.stock ?? 0;
+        const have = Math.max(item.stock ?? 0, 0);
         const old = item.costPrice ?? line.unitCost;
         patch.costPrice = Math.round(((have * old + line.qty * line.unitCost) / (have + line.qty)) * 100) / 100;
       }
@@ -271,7 +274,7 @@ export const createStockDoc = mutation({
 /**
  * Списание продуктов по тех. картам блюд мероприятия: порции × брутто каждого продукта.
  * Один действующий документ на мероприятие: повторное списание запрещено, пока документ не отменён.
- * Если на складе не хватает продуктов, документ не создаётся и ответ перечисляет недостающее.
+ * Не хватает на складе — не препятствие: остаток уходит в минус.
  */
 export const writeoffEventProducts = mutation({
   args: {token: v.string(), eventId: v.string()},
@@ -296,24 +299,14 @@ export const writeoffEventProducts = mutation({
     if (needs.size === 0) throw new ConvexError('У блюд мероприятия нет технологических карт');
 
     const byId = new Map(catalog.map(item => [item.id, item]));
-    const shortages: string[] = [];
-    for (const [productId, qty] of needs) {
-      const product = byId.get(productId);
-      if (!product || product.stock === null) continue;
-      if (qty > product.stock) {
-        shortages.push(`${product.name}: нужно ${qty} ${product.unit}, на складе ${product.stock}`);
-      }
-    }
-    if (shortages.length > 0) {
-      throw new ConvexError(`Не хватает продуктов. ${shortages.join('; ')}. Оформите приход товара`);
-    }
-
+    // Остатка может не хватать: списание всё равно проводится, остаток уходит в минус и гасится
+    // следующим приходом (так в iiko). Ручное списание, наоборот, ограничено остатком.
     const lines = [];
     for (const [productId, qty] of needs) {
       const product = byId.get(productId);
       if (!product || product.stock === null) continue;
       const row = await catalogItem(ctx, productId);
-      if (row) await ctx.db.patch(row._id, {stock: round3(Math.max(product.stock - qty, 0))});
+      if (row) await ctx.db.patch(row._id, {stock: round3(product.stock - qty)});
       lines.push({itemId: productId, qty, unitCost: product.costPrice ?? 0});
     }
 
@@ -361,7 +354,8 @@ export const cancelStockDoc = mutation({
     }
     for (const {item, line} of items) {
       const delta = doc.kind === 'receipt' ? -line.qty : line.qty;
-      await ctx.db.patch(item._id, {stock: round3(Math.max((item.stock ?? 0) + delta, 0))});
+      const next = (item.stock ?? 0) + delta;
+      await ctx.db.patch(item._id, {stock: round3(item.kind === 'product' ? next : Math.max(next, 0))});
     }
     if (doc.financeId) {
       const op = await ctx.db

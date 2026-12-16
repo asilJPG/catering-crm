@@ -1,4 +1,5 @@
 import {useMemo, useState} from 'react';
+import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {Banner} from '@astryxdesign/core/Banner';
 import {Button} from '@astryxdesign/core/Button';
 import {DateInput} from '@astryxdesign/core/DateInput';
@@ -85,6 +86,7 @@ export function StockDocDialog({
     {key: newId('l'), itemId: itemId ?? stockItems[0]?.id ?? '', qty: 1, unitCost: kind === 'receipt' ? null : 0},
   ]);
   const [creatingFor, setCreatingFor] = useState<string | null>(null);
+  const [isConfirming, setIsConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
 
@@ -98,10 +100,29 @@ export function StockDocDialog({
     !!date &&
     clean.length > 0 &&
     !duplicates &&
-    clean.every(line => line.itemId && Number.isInteger(line.qty) && line.qty > 0 && line.unitCost >= 0);
+    clean.every(
+      line =>
+        line.itemId &&
+        (byId.get(line.itemId)?.kind === 'product' || Number.isInteger(line.qty)) &&
+        line.qty > 0 &&
+        line.unitCost >= 0,
+    );
 
-  const submit = async () => {
+  // Продукты разрешено списывать в минус, но сначала спрашиваем.
+  const shortLines =
+    kind === 'writeoff'
+      ? clean.filter(line => {
+          const item = byId.get(line.itemId);
+          return item?.kind === 'product' && line.qty > (item.stock ?? 0);
+        })
+      : [];
+
+  const submit = async (confirmed = false) => {
     if (!isValid || isBusy) return;
+    if (shortLines.length > 0 && !confirmed) {
+      setIsConfirming(true);
+      return;
+    }
     setIsBusy(true);
     setError(null);
     try {
@@ -132,12 +153,12 @@ export function StockDocDialog({
       subtitle={
         isReceipt
           ? 'Остатки увеличатся сразу. Если указать цену закупки, сумма автоматически попадёт в расходы.'
-          : 'Остатки уменьшатся сразу. Списать больше, чем есть на складе, нельзя.'
+          : 'Остатки уменьшатся сразу. Мебель и посуду больше остатка списать нельзя; продукты можно, остаток уйдёт в минус.'
       }
       submitLabel="Провести документ"
       isSubmitDisabled={!isValid || isBusy}
       onClose={onClose}
-      onSubmit={submit}>
+      onSubmit={() => void submit()}>
       {error ? <Banner status="error" title={error} /> : null}
       <HStack gap={3}>
         <DateInput
@@ -200,7 +221,7 @@ export function StockDocDialog({
                 isLabelHidden
                 width={110}
                 min={item?.kind === 'product' ? 0.001 : 1}
-                max={!isReceipt && item?.stock !== null ? (item?.stock ?? undefined) : undefined}
+                max={!isReceipt && item?.stock !== null && item?.kind !== 'product' ? (item?.stock ?? undefined) : undefined}
                 isIntegerOnly={item?.kind !== 'product'}
                 hasNumberSteppers
                 units={item?.kind === 'product' ? item.unit : 'шт.'}
@@ -264,6 +285,25 @@ export function StockDocDialog({
           }}
         />
       ) : null}
+      <AlertDialog
+        isOpen={isConfirming}
+        onOpenChange={open => {
+          if (!open) setIsConfirming(false);
+        }}
+        title="На складе не хватает продуктов"
+        description={`${shortLines
+          .map(line => {
+            const item = byId.get(line.itemId);
+            return `${item?.name}: списываете ${line.qty} ${item?.unit}, есть ${item?.stock ?? 0} ${item?.unit}`;
+          })
+          .join('; ')}. Остаток уйдёт в минус и погасится следующим приходом.`}
+        cancelLabel="Отмена"
+        actionLabel="Всё равно списать"
+        onAction={() => {
+          setIsConfirming(false);
+          void submit(true);
+        }}
+      />
     </FormDialog>
   );
 }

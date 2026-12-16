@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Banner} from '@astryxdesign/core/Banner';
 import {Button} from '@astryxdesign/core/Button';
@@ -21,6 +22,7 @@ export function EventProductsCard({event}: {event: CateringEvent}) {
   const {catalog, stockDocs, writeoffEventProducts} = useStore();
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const [isConfirming, setIsConfirming] = useState(false);
 
   const {needs, dishesWithoutCard} = eventProductNeeds(event, catalog);
   const done = techCardWrittenOff(event.id, stockDocs);
@@ -40,6 +42,19 @@ export function EventProductsCard({event}: {event: CateringEvent}) {
     .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
 
   if (rows.length === 0 && dishesWithoutCard.length === 0) return null;
+  const short = rows.filter(row => row.have < row.need);
+
+  const writeoff = async () => {
+    setError(null);
+    setIsBusy(true);
+    try {
+      await writeoffEventProducts(event.id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Не удалось списать');
+    } finally {
+      setIsBusy(false);
+    }
+  };
 
   const columns: TableColumn<Row>[] = [
     {key: 'name', header: 'Продукт', width: proportional(3, {minWidth: 180})},
@@ -90,17 +105,7 @@ export function EventProductsCard({event}: {event: CateringEvent}) {
               label="Списать продукты"
               variant="secondary"
               isDisabled={isBusy}
-              onClick={async () => {
-                setError(null);
-                setIsBusy(true);
-                try {
-                  await writeoffEventProducts(event.id);
-                } catch (e) {
-                  setError(e instanceof Error ? e.message : 'Не удалось списать');
-                } finally {
-                  setIsBusy(false);
-                }
-              }}
+              onClick={() => (short.length > 0 ? setIsConfirming(true) : void writeoff())}
             />
           ) : null}
         </HStack>
@@ -112,6 +117,13 @@ export function EventProductsCard({event}: {event: CateringEvent}) {
           />
         ) : null}
         {error ? <Banner status="error" title={error} /> : null}
+        {!done && short.length > 0 ? (
+          <Banner
+            status="info"
+            title="На складе не хватает, списание всё равно возможно"
+            description={`Остаток уйдёт в минус и погасится следующим приходом: ${short.map(row => row.name).join(', ')}`}
+          />
+        ) : null}
         {dishesWithoutCard.length > 0 ? (
           <Banner
             status="warning"
@@ -128,6 +140,25 @@ export function EventProductsCard({event}: {event: CateringEvent}) {
           </Text>
         ) : null}
       </VStack>
+      <AlertDialog
+        isOpen={isConfirming}
+        onOpenChange={open => {
+          if (!open) setIsConfirming(false);
+        }}
+        title="На складе не хватает продуктов"
+        description={`${short
+          .map(
+            row =>
+              `${row.name}: нужно ${row.need} ${row.unit}, есть ${row.have} ${row.unit}`,
+          )
+          .join('; ')}. Если списать всё равно, остаток уйдёт в минус и погасится следующим приходом.`}
+        cancelLabel="Отмена"
+        actionLabel="Всё равно списать"
+        onAction={() => {
+          setIsConfirming(false);
+          void writeoff();
+        }}
+      />
     </Card>
   );
 }

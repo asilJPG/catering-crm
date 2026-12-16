@@ -458,6 +458,26 @@ export const publicMenuImage = internalQuery({
   },
 });
 
+/**
+ * Разовая загрузка фото в позицию каталога из командной строки (фото слишком большие для одного
+ * вызова из интерфейса пачкой): npx convex run [--prod] data:setItemImage '{"id":"...","image":"data:image/jpeg;base64,..."}'.
+ * Уже существующее фото не трогает, пока не передан "overwrite": true.
+ */
+export const setItemImage = internalMutation({
+  args: {id: v.string(), image: v.string(), overwrite: v.optional(v.boolean())},
+  handler: async (ctx, {id, image, overwrite}) => {
+    if (!image.startsWith('data:image/')) throw new ConvexError('Ожидается data URL картинки');
+    const item = await ctx.db
+      .query('catalog')
+      .withIndex('by_appId', q => q.eq('id', id))
+      .unique();
+    if (!item) return 'нет позиции';
+    if (item.image && !overwrite) return 'фото уже есть';
+    await ctx.db.patch(item._id, {image});
+    return 'ок';
+  },
+});
+
 // ── Демо-данные: запускаются вручную, ничего не перезаписывают ──
 
 /**

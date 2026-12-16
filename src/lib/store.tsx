@@ -20,7 +20,9 @@ import type {
   Client,
   Database,
   EventStatus,
+  CatalogTerm,
   FinanceCategory,
+  ItemKind,
   NewFinanceOperation,
   NewStockDoc,
   Kit,
@@ -58,6 +60,14 @@ type Store = Database & {
   updateOperation: (id: string, patch: OperationPatch) => Promise<void>;
   cancelOperation: (id: string) => Promise<void>;
   saveCategory: (row: Pick<FinanceCategory, 'id' | 'kind' | 'name' | 'archived'>) => Promise<void>;
+  addCatalogTerm: (type: CatalogTerm['type'], kind: ItemKind | undefined, name: string) => Promise<void>;
+  renameCatalogTerm: (
+    type: CatalogTerm['type'],
+    kind: ItemKind | undefined,
+    from: string,
+    to: string,
+  ) => Promise<void>;
+  removeCatalogTerm: (type: CatalogTerm['type'], kind: ItemKind | undefined, name: string) => Promise<void>;
   createStockDoc: (row: NewStockDoc) => Promise<void>;
   cancelStockDoc: (id: string) => Promise<void>;
   setOrderStatus: (id: string, status: OrderStatus) => void;
@@ -301,6 +311,21 @@ export function StoreProvider({children}: {children: ReactNode}) {
       serverCall(() => backend.saveCategory(row)),
     [serverCall],
   );
+  const addCatalogTerm = useCallback(
+    (type: CatalogTerm['type'], kind: ItemKind | undefined, name: string) =>
+      serverCall(() => backend.addCatalogTerm(type, kind, name)),
+    [serverCall],
+  );
+  const renameCatalogTerm = useCallback(
+    (type: CatalogTerm['type'], kind: ItemKind | undefined, from: string, to: string) =>
+      serverCall(() => backend.renameCatalogTerm(type, kind, from, to)),
+    [serverCall],
+  );
+  const removeCatalogTerm = useCallback(
+    (type: CatalogTerm['type'], kind: ItemKind | undefined, name: string) =>
+      serverCall(() => backend.removeCatalogTerm(type, kind, name)),
+    [serverCall],
+  );
   const createStockDoc = useCallback(
     (row: NewStockDoc) => serverCall(() => backend.createStockDoc(row)),
     [serverCall],
@@ -356,6 +381,9 @@ export function StoreProvider({children}: {children: ReactNode}) {
       updateOperation,
       cancelOperation,
       saveCategory,
+      addCatalogTerm,
+      renameCatalogTerm,
+      removeCatalogTerm,
       createStockDoc,
       cancelStockDoc,
     };
@@ -364,6 +392,9 @@ export function StoreProvider({children}: {children: ReactNode}) {
     updateOperation,
     cancelOperation,
     saveCategory,
+    addCatalogTerm,
+    renameCatalogTerm,
+    removeCatalogTerm,
     createStockDoc,
     cancelStockDoc,
     db,

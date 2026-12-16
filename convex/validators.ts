@@ -56,6 +56,14 @@ export const catalogFields = {
   stock: v.union(v.number(), v.null()),
 };
 
+/** Справочник каталога: категории (отдельно для каждого вида позиций) и единицы измерения. */
+export const catalogTermFields = {
+  type: v.union(v.literal('category'), v.literal('unit')),
+  /** Только для категорий: к какому виду позиций относится. */
+  kind: v.optional(itemKind),
+  name: v.string(),
+};
+
 export const kitFields = {
   id: v.string(),
   name: v.string(),

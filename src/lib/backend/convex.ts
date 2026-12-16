@@ -3,7 +3,9 @@ import {ConvexError} from 'convex/values';
 import {api} from '../../../convex/_generated/api';
 import type {
   AppUser,
+  CatalogTerm,
   FinanceCategory,
+  ItemKind,
   NewFinanceOperation,
   NewStockDoc,
   ReturnAct,
@@ -158,6 +160,23 @@ export function createConvexBackend(url: string): Backend {
 
     async saveCategory(row: Pick<FinanceCategory, 'id' | 'kind' | 'name' | 'archived'>) {
       await run(client.mutation(api.accounting.saveCategory, {token: token(), row: clean(row)}));
+    },
+
+    async addCatalogTerm(type: CatalogTerm['type'], kind: ItemKind | undefined, name: string) {
+      await run(client.mutation(api.data.addCatalogTerm, {token: token(), type, kind, name}));
+    },
+
+    async renameCatalogTerm(
+      type: CatalogTerm['type'],
+      kind: ItemKind | undefined,
+      from: string,
+      to: string,
+    ) {
+      await run(client.mutation(api.data.renameCatalogTerm, {token: token(), type, kind, from, to}));
+    },
+
+    async removeCatalogTerm(type: CatalogTerm['type'], kind: ItemKind | undefined, name: string) {
+      await run(client.mutation(api.data.removeCatalogTerm, {token: token(), type, kind, name}));
     },
 
     async createStockDoc(row: NewStockDoc) {

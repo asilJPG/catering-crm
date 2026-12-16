@@ -1,5 +1,6 @@
 import type {
   CatalogItem,
+  CatalogTerm,
   DocStatus,
   FinanceOperation,
   Kit,
@@ -324,4 +325,27 @@ export function recentMonths(count = 12): string[] {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
   });
+}
+
+/**
+ * Значения справочника для выпадающего списка: записи справочника плюс всё, что уже есть у позиций
+ * (так данные, внесённые до появления справочника, не теряются). Для категорий — только своего вида.
+ */
+export function termNames(
+  catalog: Pick<CatalogItem, 'kind' | 'category' | 'unit'>[],
+  terms: CatalogTerm[],
+  type: CatalogTerm['type'],
+  kind?: ItemKind,
+): string[] {
+  const names = new Set<string>();
+  // `?? []`: пока сервер не обновлён, в ответе этого поля ещё нет.
+  for (const term of terms ?? []) {
+    if (term.type === type && (type === 'unit' || term.kind === kind)) names.add(term.name);
+  }
+  for (const item of catalog) {
+    if (type === 'unit') names.add(item.unit);
+    else if (item.kind === kind) names.add(item.category);
+  }
+  names.delete('');
+  return [...names].sort((a, b) => a.localeCompare(b, 'ru'));
 }

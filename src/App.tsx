@@ -43,6 +43,7 @@ import {
   PlusIcon,
   SparklesIcon,
   Squares2X2Icon,
+  ScaleIcon,
   TagIcon,
   TruckIcon,
   UserCircleIcon,
@@ -61,6 +62,7 @@ import Orders from './pages/Orders';
 import Events from './pages/Events';
 import EventDetail from './pages/EventDetail';
 import EventWizard from './pages/EventWizard';
+import CatalogTerms from './pages/CatalogTerms';
 import Catalog from './pages/Catalog';
 import Clients from './pages/Clients';
 import Categories from './pages/finance/Categories';
@@ -169,6 +171,8 @@ function Navigation() {
         {item('Мебель и посуда', CubeIcon, '/catalog/rental')}
         {item('Персонал и услуги', UserGroupIcon, '/catalog/services')}
         {item('Комплекты', Squares2X2Icon, '/catalog/kits')}
+        {item('Категории позиций', TagIcon, '/catalog/categories')}
+        {item('Единицы измерения', ScaleIcon, '/catalog/units')}
       </SideNavSection>
 
       {can.manageUsers ? (
@@ -225,6 +229,8 @@ function Shell() {
               <Route path="/catalog/rental" element={<Catalog key="rental" section="rental" />} />
               <Route path="/catalog/services" element={<Catalog key="services" section="services" />} />
               <Route path="/catalog/kits" element={<Catalog key="kits" section="kits" />} />
+              <Route path="/catalog/categories" element={<CatalogTerms key="category" type="category" />} />
+              <Route path="/catalog/units" element={<CatalogTerms key="unit" type="unit" />} />
               <Route path="/stock" element={<StockBalance />} />
               <Route path="/stock/receipts" element={allowed(can.manageStock, <StockDocs key="receipt" kind="receipt" />)} />
               <Route path="/stock/writeoffs" element={allowed(can.manageStock, <StockDocs key="writeoff" kind="writeoff" />)} />

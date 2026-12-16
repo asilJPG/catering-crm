@@ -31,6 +31,13 @@ export type Reservation = {
 };
 
 /** Форматы мероприятий, под которые подбирается меню (совпадают с разделами лендинга). */
+/** Запись справочника каталога: категория (у каждого вида позиций свои) или единица измерения. */
+export type CatalogTerm = {
+  type: 'category' | 'unit';
+  kind?: ItemKind;
+  name: string;
+};
+
 export type MenuFormat = 'banquet' | 'buffet' | 'coffee_break';
 
 export type CatalogItem = {
@@ -148,6 +155,7 @@ export type Database = {
   /** Касса и склад. Менеджер их не получает: для него эти списки пустые. */
   finance: FinanceOperation[];
   financeCategories: FinanceCategory[];
+  catalogTerms: CatalogTerm[];
   stockDocs: StockDoc[];
 };
 

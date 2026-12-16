@@ -2,6 +2,7 @@ import {defineSchema, defineTable} from 'convex/server';
 import {v} from 'convex/values';
 import {
   catalogFields,
+  catalogTermFields,
   clientFields,
   eventFields,
   kitFields,
@@ -15,6 +16,7 @@ import {
 export default defineSchema({
   // ── Данные CRM ──
   catalog: defineTable(catalogFields).index('by_appId', ['id']),
+  catalogTerms: defineTable(catalogTermFields).index('by_type', ['type']),
   kits: defineTable(kitFields).index('by_appId', ['id']),
   clients: defineTable(clientFields).index('by_appId', ['id']),
   events: defineTable(eventFields)

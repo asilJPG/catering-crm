@@ -1,5 +1,6 @@
 import {ConvexError, v} from 'convex/values';
 import {internalMutation, internalQuery, mutation, query} from './_generated/server';
+import type {MutationCtx} from './_generated/server';
 import {
   DOC_PREFIX,
   isPrivileged,
@@ -14,6 +15,7 @@ import {
   catalogFields,
   clientFields,
   eventFields,
+  itemKind,
   kitFields,
   orderFields,
   returnActV,
@@ -33,7 +35,7 @@ export const snapshot = query({
   handler: async (ctx, {token}) => {
     const user = await requireUser(ctx, token);
     const privileged = isPrivileged(user);
-    const [catalog, kits, clients, orders, allEvents, users, finance, financeCategories, stockDocs] =
+    const [catalog, kits, clients, orders, allEvents, users, finance, financeCategories, stockDocs, catalogTerms] =
       await Promise.all([
         ctx.db.query('catalog').order('desc').collect(),
         ctx.db.query('kits').order('desc').collect(),
@@ -45,6 +47,7 @@ export const snapshot = query({
         privileged ? ctx.db.query('finance').order('desc').collect() : [],
         privileged ? ctx.db.query('financeCategories').collect() : [],
         privileged ? ctx.db.query('stockDocs').order('desc').collect() : [],
+        ctx.db.query('catalogTerms').collect(),
       ]);
     const visible =
       user.role === 'manager'
@@ -60,10 +63,99 @@ export const snapshot = query({
         finance: finance.map(strip),
         financeCategories: financeCategories.map(strip),
         stockDocs: stockDocs.map(strip),
+        catalogTerms: catalogTerms.map(strip),
       },
       reservations: reservationsFromEvents(allEvents.map(strip) as unknown as CateringEvent[]),
       people: users.map(toAppUser),
     };
+  },
+});
+
+// ── Справочник каталога: категории и единицы измерения ──
+// Список в выпадающем поле = записи этой таблицы + значения, которые уже есть у позиций
+// (так старые данные работают без переноса). Переименование меняет значение у всех позиций.
+
+const termKey = {
+  type: v.union(v.literal('category'), v.literal('unit')),
+  kind: v.optional(itemKind),
+};
+
+async function findTerm(
+  ctx: MutationCtx,
+  type: 'category' | 'unit',
+  kind: string | undefined,
+  name: string,
+) {
+  const terms = await ctx.db
+    .query('catalogTerms')
+    .withIndex('by_type', q => q.eq('type', type))
+    .collect();
+  return terms.find(term => term.name === name && (type === 'unit' || term.kind === kind)) ?? null;
+}
+
+async function itemsUsing(
+  ctx: MutationCtx,
+  type: 'category' | 'unit',
+  kind: string | undefined,
+  name: string,
+) {
+  const items = await ctx.db.query('catalog').collect();
+  return items.filter(item =>
+    type === 'unit' ? item.unit === name : item.kind === kind && item.category === name,
+  );
+}
+
+function termName(raw: string) {
+  const name = raw.trim().replace(/\s+/g, ' ');
+  if (!name) throw new ConvexError('Укажите название');
+  if (name.length > 60) throw new ConvexError('Слишком длинное название');
+  return name;
+}
+
+export const addCatalogTerm = mutation({
+  args: {token: v.string(), ...termKey, name: v.string()},
+  handler: async (ctx, {token, type, kind, name: raw}) => {
+    requirePrivileged(await requireUser(ctx, token));
+    if (type === 'category' && !kind) throw new ConvexError('Не указан раздел категории');
+    const name = termName(raw);
+    const used = await itemsUsing(ctx, type, kind, name);
+    if ((await findTerm(ctx, type, kind, name)) || used.length > 0) {
+      throw new ConvexError(type === 'unit' ? 'Такая единица уже есть' : 'Такая категория уже есть');
+    }
+    await ctx.db.insert('catalogTerms', {type, ...(type === 'category' ? {kind} : {}), name});
+  },
+});
+
+export const renameCatalogTerm = mutation({
+  args: {token: v.string(), ...termKey, from: v.string(), to: v.string()},
+  handler: async (ctx, {token, type, kind, from, to: rawTo}) => {
+    requirePrivileged(await requireUser(ctx, token));
+    const to = termName(rawTo);
+    if (to === from) return;
+    const clash =
+      (await findTerm(ctx, type, kind, to)) || (await itemsUsing(ctx, type, kind, to)).length > 0;
+    if (clash) throw new ConvexError('Такое название уже есть');
+    for (const item of await itemsUsing(ctx, type, kind, from)) {
+      await ctx.db.patch(item._id, type === 'unit' ? {unit: to} : {category: to});
+    }
+    const term = await findTerm(ctx, type, kind, from);
+    if (term) await ctx.db.patch(term._id, {name: to});
+    else await ctx.db.insert('catalogTerms', {type, ...(type === 'category' ? {kind} : {}), name: to});
+  },
+});
+
+export const removeCatalogTerm = mutation({
+  args: {token: v.string(), ...termKey, name: v.string()},
+  handler: async (ctx, {token, type, kind, name}) => {
+    requirePrivileged(await requireUser(ctx, token));
+    const used = await itemsUsing(ctx, type, kind, name);
+    if (used.length > 0) {
+      throw new ConvexError(
+        `Используется в позициях: ${used.length}. Сначала переименуйте или перенесите их`,
+      );
+    }
+    const term = await findTerm(ctx, type, kind, name);
+    if (term) await ctx.db.delete(term._id);
   },
 });
 

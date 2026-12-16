@@ -24,6 +24,7 @@ import {
   PlusIcon,
   TrashIcon,
 } from '@heroicons/react/24/outline';
+import {TermSelect} from '../components/TermSelect';
 import {FormDialog} from '../components/FormDialog';
 import {KitsManager} from '../components/KitsManager';
 import {PageFrame} from '../components/PageFrame';
@@ -417,13 +418,14 @@ export default function Catalog({section}: {section: CatalogSection}) {
                 onChange={description => patch({description})}
               />
             ) : null}
-            <TextInput
+            <TermSelect
+              type="category"
+              kind={draft.kind}
               label="Категория"
-              description="Например: Горячее, Столы, Персонал"
               value={draft.category}
               onChange={category => patch({category})}
             />
-            <HStack gap={3}>
+            <HStack gap={3} vAlign="start">
               <NumberInput
                 label="Цена"
                 width="100%"
@@ -432,9 +434,9 @@ export default function Catalog({section}: {section: CatalogSection}) {
                 value={draft.price}
                 onChange={price => patch({price})}
               />
-              <TextInput
+              <TermSelect
+                type="unit"
                 label="Единица"
-                width="100%"
                 value={draft.unit}
                 onChange={unit => patch({unit})}
               />

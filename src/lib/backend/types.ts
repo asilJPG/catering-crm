@@ -1,7 +1,9 @@
 import type {
   AppUser,
   Database,
+  CatalogTerm,
   FinanceCategory,
+  ItemKind,
   FinanceOperation,
   NewFinanceOperation,
   NewStockDoc,
@@ -54,6 +56,14 @@ export interface Backend {
   updateOperation(id: string, patch: OperationPatch): Promise<void>;
   cancelOperation(id: string): Promise<void>;
   saveCategory(row: Pick<FinanceCategory, 'id' | 'kind' | 'name' | 'archived'>): Promise<void>;
+  addCatalogTerm(type: CatalogTerm['type'], kind: ItemKind | undefined, name: string): Promise<void>;
+  renameCatalogTerm(
+    type: CatalogTerm['type'],
+    kind: ItemKind | undefined,
+    from: string,
+    to: string,
+  ): Promise<void>;
+  removeCatalogTerm(type: CatalogTerm['type'], kind: ItemKind | undefined, name: string): Promise<void>;
   createStockDoc(row: NewStockDoc): Promise<void>;
   cancelStockDoc(id: string): Promise<void>;
 

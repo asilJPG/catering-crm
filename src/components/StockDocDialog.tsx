@@ -199,11 +199,11 @@ export function StockDocDialog({
                 label={`Количество ${index + 1}`}
                 isLabelHidden
                 width={110}
-                min={1}
+                min={item?.kind === 'product' ? 0.001 : 1}
                 max={!isReceipt && item?.stock !== null ? (item?.stock ?? undefined) : undefined}
-                isIntegerOnly
+                isIntegerOnly={item?.kind !== 'product'}
                 hasNumberSteppers
-                units="шт."
+                units={item?.kind === 'product' ? item.unit : 'шт.'}
                 value={line.qty}
                 onChange={qty => setLine(line.key, {qty})}
               />

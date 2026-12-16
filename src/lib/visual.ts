@@ -21,6 +21,7 @@ const BY_KIND: Record<CatalogItem['kind'], {emoji: string; tone: Tone}> = {
   furniture: {emoji: '🪑', tone: 'orange'},
   equipment: {emoji: '🍴', tone: 'blue'},
   service: {emoji: '🧑‍🍳', tone: 'gray'},
+  product: {emoji: '🥕', tone: 'green'},
 };
 
 /** Заглушка для позиции без фото: эмодзи и цвет по категории. */

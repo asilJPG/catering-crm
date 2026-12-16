@@ -162,6 +162,10 @@ export function createConvexBackend(url: string): Backend {
       await run(client.mutation(api.accounting.saveCategory, {token: token(), row: clean(row)}));
     },
 
+    async writeoffEventProducts(eventId: string) {
+      await run(client.mutation(api.accounting.writeoffEventProducts, {token: token(), eventId}));
+    },
+
     async addCatalogTerm(type: CatalogTerm['type'], kind: ItemKind | undefined, name: string) {
       await run(client.mutation(api.data.addCatalogTerm, {token: token(), type, kind, name}));
     },

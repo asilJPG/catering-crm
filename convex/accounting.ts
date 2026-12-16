@@ -9,6 +9,8 @@ import {
   requireUser,
   todayOnServer,
 } from './lib';
+import {round3, techCardWrittenOff, TECHCARD_REASON, eventProductNeeds} from '../src/lib/format';
+import type {CatalogItem, StockDoc} from '../src/lib/types';
 import {newFinanceV, newStockDocV, moneyKind, paymentMethod} from './validators';
 
 // Касса и склад. Всё только для директора и администратора (решение владельца).
@@ -181,13 +183,21 @@ export const createStockDoc = mutation({
     // Сначала проверяем все строки, потом меняем остатки: документ проводится целиком или никак.
     const items = [];
     for (const line of row.lines) {
-      if (!Number.isInteger(line.qty) || line.qty <= 0) {
-        throw new ConvexError('Количество должно быть целым и больше нуля');
+      if (!Number.isFinite(line.qty) || line.qty <= 0) {
+        throw new ConvexError('Количество должно быть больше нуля');
       }
       if (line.unitCost < 0) throw new ConvexError('Цена закупки не может быть отрицательной');
       const item = await catalogItem(ctx, line.itemId);
       if (!item || item.stock === null) {
         throw new ConvexError('Позиция не найдена или не хранится на складе');
+      }
+      // Продукты считаются в кг и литрах, поэтому количество дробное (до грамма); прочее — штуки.
+      if (item.kind === 'product' ? round3(line.qty) !== line.qty : !Number.isInteger(line.qty)) {
+        throw new ConvexError(
+          item.kind === 'product'
+            ? 'Количество продукта указывается с точностью до 0,001'
+            : 'Количество должно быть целым и больше нуля',
+        );
       }
       if (row.kind === 'writeoff' && line.qty > item.stock) {
         throw new ConvexError(`Нельзя списать ${line.qty}: на складе «${item.name}» только ${item.stock}`);
@@ -202,7 +212,16 @@ export const createStockDoc = mutation({
 
     for (const {item, line} of items) {
       const delta = row.kind === 'receipt' ? line.qty : -line.qty;
-      await ctx.db.patch(item._id, {stock: Math.max((item.stock ?? 0) + delta, 0)});
+      const patch: {stock: number; costPrice?: number} = {
+        stock: round3(Math.max((item.stock ?? 0) + delta, 0)),
+      };
+      // Себестоимость продукта — средневзвешенная по приходам: (остаток × старая + приход × новая) / сумма.
+      if (row.kind === 'receipt' && item.kind === 'product' && line.unitCost > 0) {
+        const have = item.stock ?? 0;
+        const old = item.costPrice ?? line.unitCost;
+        patch.costPrice = Math.round(((have * old + line.qty * line.unitCost) / (have + line.qty)) * 100) / 100;
+      }
+      await ctx.db.patch(item._id, patch);
     }
 
     const number = await nextNumber(ctx, DOC_PREFIX[row.kind]);
@@ -249,6 +268,73 @@ export const createStockDoc = mutation({
   },
 });
 
+/**
+ * Списание продуктов по тех. картам блюд мероприятия: порции × брутто каждого продукта.
+ * Один действующий документ на мероприятие: повторное списание запрещено, пока документ не отменён.
+ * Если на складе не хватает продуктов, документ не создаётся и ответ перечисляет недостающее.
+ */
+export const writeoffEventProducts = mutation({
+  args: {token: v.string(), eventId: v.string()},
+  handler: async (ctx, {token, eventId}) => {
+    const user = await requireUser(ctx, token);
+    requirePrivileged(user);
+    const event = await ctx.db
+      .query('events')
+      .withIndex('by_appId', q => q.eq('id', eventId))
+      .unique();
+    if (!event) throw new ConvexError('Мероприятие не найдено');
+    if (event.status === 'draft' || event.status === 'cancelled') {
+      throw new ConvexError('Списывать продукты можно по подтверждённому мероприятию');
+    }
+
+    const docs = (await ctx.db.query('stockDocs').collect()) as unknown as StockDoc[];
+    const done = techCardWrittenOff(eventId, docs);
+    if (done) throw new ConvexError(`Продукты уже списаны документом ${done.number}`);
+
+    const catalog = (await ctx.db.query('catalog').collect()) as unknown as CatalogItem[];
+    const {needs} = eventProductNeeds(event, catalog);
+    if (needs.size === 0) throw new ConvexError('У блюд мероприятия нет технологических карт');
+
+    const byId = new Map(catalog.map(item => [item.id, item]));
+    const shortages: string[] = [];
+    for (const [productId, qty] of needs) {
+      const product = byId.get(productId);
+      if (!product || product.stock === null) continue;
+      if (qty > product.stock) {
+        shortages.push(`${product.name}: нужно ${qty} ${product.unit}, на складе ${product.stock}`);
+      }
+    }
+    if (shortages.length > 0) {
+      throw new ConvexError(`Не хватает продуктов. ${shortages.join('; ')}. Оформите приход товара`);
+    }
+
+    const lines = [];
+    for (const [productId, qty] of needs) {
+      const product = byId.get(productId);
+      if (!product || product.stock === null) continue;
+      const row = await catalogItem(ctx, productId);
+      if (row) await ctx.db.patch(row._id, {stock: round3(Math.max(product.stock - qty, 0))});
+      lines.push({itemId: productId, qty, unitCost: product.costPrice ?? 0});
+    }
+
+    await ctx.db.insert('stockDocs', {
+      id: `tc-${eventId}-${Date.now().toString(36)}`,
+      number: await nextNumber(ctx, DOC_PREFIX.writeoff),
+      kind: 'writeoff',
+      date: todayOnServer(),
+      lines,
+      counterparty: '',
+      reason: `${TECHCARD_REASON}: «${event.title}»`,
+      comment: '',
+      eventId,
+      financeId: null,
+      status: 'posted',
+      createdBy: String(user._id),
+      createdAt: todayOnServer(),
+    });
+  },
+});
+
 /** Отмена документа: обратное движение по складу и отмена связанного расхода. */
 export const cancelStockDoc = mutation({
   args: {token: v.string(), id: v.string()},
@@ -275,7 +361,7 @@ export const cancelStockDoc = mutation({
     }
     for (const {item, line} of items) {
       const delta = doc.kind === 'receipt' ? -line.qty : line.qty;
-      await ctx.db.patch(item._id, {stock: Math.max((item.stock ?? 0) + delta, 0)});
+      await ctx.db.patch(item._id, {stock: round3(Math.max((item.stock ?? 0) + delta, 0))});
     }
     if (doc.financeId) {
       const op = await ctx.db

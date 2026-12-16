@@ -55,7 +55,7 @@ export default function CatalogTerms({type}: {type: CatalogTerm['type']}) {
   const columnsFor = (kind?: ItemKind): TableColumn<Row>[] => [
     {
       key: 'name',
-      header: type === 'unit' ? 'Единица' : 'Категория',
+      header: type === 'unit' ? 'Единица' : 'Папка',
       width: proportional(3, {minWidth: 160}),
       renderCell: row => (
         <Text type="body" weight="medium">
@@ -98,7 +98,7 @@ export default function CatalogTerms({type}: {type: CatalogTerm['type']}) {
             <Heading level={3}>{title}</Heading>
             {can.editCatalog ? (
               <Button
-                label={type === 'unit' ? 'Новая единица' : 'Новая категория'}
+                label={type === 'unit' ? 'Новая единица' : 'Новая папка'}
                 variant="secondary"
                 size="sm"
                 icon={<Icon icon={PlusIcon} size="sm" />}
@@ -119,11 +119,11 @@ export default function CatalogTerms({type}: {type: CatalogTerm['type']}) {
   const isUnit = type === 'unit';
   return (
     <PageFrame
-      title={isUnit ? 'Единицы измерения' : 'Категории каталога'}
+      title={isUnit ? 'Единицы измерения' : 'Папки каталога'}
       subtitle={
         isUnit
           ? 'Из этого списка выбирается единица в карточке позиции: порция, шт., чел. и другие.'
-          : 'Из этих списков выбирается категория в карточке позиции. На сайте они становятся разделами.'
+          : 'Папки, в которые раскладываются позиции. В карточке позиции папка выбирается из списка; на сайте папки блюд становятся разделами.'
       }>
       {error ? <Banner status="error" title={error} /> : null}
       {isUnit ? (
@@ -144,7 +144,7 @@ export default function CatalogTerms({type}: {type: CatalogTerm['type']}) {
           draft?.from === null
             ? isUnit
               ? 'Новая единица'
-              : 'Новая категория'
+              : 'Новая папка'
             : 'Переименовать'
         }
         isSubmitDisabled={!draft || !draft.name.trim()}

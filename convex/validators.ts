@@ -8,6 +8,7 @@ export const itemKind = v.union(
   v.literal('furniture'),
   v.literal('equipment'),
   v.literal('service'),
+  v.literal('product'),
 );
 
 export const eventFormat = v.union(
@@ -54,6 +55,14 @@ export const catalogFields = {
   price: v.number(),
   /** Число для мебели и посуды, null для блюд и услуг. */
   stock: v.union(v.number(), v.null()),
+  weight: v.optional(v.number()),
+  techCard: v.optional(
+    v.object({
+      lines: v.array(v.object({productId: v.string(), gross: v.number(), net: v.number()})),
+      method: v.optional(v.string()),
+    }),
+  ),
+  costPrice: v.optional(v.number()),
 };
 
 /** Справочник каталога: категории (отдельно для каждого вида позиций) и единицы измерения. */
@@ -108,6 +117,7 @@ export const eventFields = {
   status: eventStatus,
   lines: v.array(qtyLine),
   discount: v.number(),
+  serviceFee: v.optional(v.number()),
   prepaid: v.number(),
   notes: v.string(),
   responsible: v.optional(v.string()),

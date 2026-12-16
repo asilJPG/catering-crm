@@ -60,6 +60,7 @@ type Store = Database & {
   updateOperation: (id: string, patch: OperationPatch) => Promise<void>;
   cancelOperation: (id: string) => Promise<void>;
   saveCategory: (row: Pick<FinanceCategory, 'id' | 'kind' | 'name' | 'archived'>) => Promise<void>;
+  writeoffEventProducts: (eventId: string) => Promise<void>;
   addCatalogTerm: (type: CatalogTerm['type'], kind: ItemKind | undefined, name: string) => Promise<void>;
   renameCatalogTerm: (
     type: CatalogTerm['type'],
@@ -311,6 +312,10 @@ export function StoreProvider({children}: {children: ReactNode}) {
       serverCall(() => backend.saveCategory(row)),
     [serverCall],
   );
+  const writeoffEventProducts = useCallback(
+    (eventId: string) => serverCall(() => backend.writeoffEventProducts(eventId)),
+    [serverCall],
+  );
   const addCatalogTerm = useCallback(
     (type: CatalogTerm['type'], kind: ItemKind | undefined, name: string) =>
       serverCall(() => backend.addCatalogTerm(type, kind, name)),
@@ -381,6 +386,7 @@ export function StoreProvider({children}: {children: ReactNode}) {
       updateOperation,
       cancelOperation,
       saveCategory,
+      writeoffEventProducts,
       addCatalogTerm,
       renameCatalogTerm,
       removeCatalogTerm,
@@ -392,6 +398,7 @@ export function StoreProvider({children}: {children: ReactNode}) {
     updateOperation,
     cancelOperation,
     saveCategory,
+    writeoffEventProducts,
     addCatalogTerm,
     renameCatalogTerm,
     removeCatalogTerm,

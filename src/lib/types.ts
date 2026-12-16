@@ -1,4 +1,7 @@
-export type ItemKind = 'dish' | 'furniture' | 'equipment' | 'service';
+/** То, что продаётся клиенту и выбирается в мероприятие. */
+export type SellKind = 'dish' | 'furniture' | 'equipment' | 'service';
+/** Всё, что хранится в каталоге: к продаваемому добавлены продукты (сырьё для тех. карт). */
+export type ItemKind = SellKind | 'product';
 
 export type Role = 'admin' | 'director' | 'manager';
 
@@ -56,8 +59,27 @@ export type CatalogItem = {
   formats?: MenuFormat[];
   unit: string;
   price: number;
-  /** Сколько единиц есть на складе. Для блюд и услуг не используется. */
+  /** Сколько единиц есть на складе. Для блюд и услуг не используется. У продуктов дробное. */
   stock: number | null;
+  /** Блюдо: выход одной порции, г. */
+  weight?: number;
+  /** Блюдо: технологическая карта (состав порции и способ приготовления). */
+  techCard?: TechCard;
+  /** Продукт: себестоимость за единицу хранения (кг, л, шт.). Обновляется приходами по средневзвешенной. */
+  costPrice?: number;
+};
+
+/**
+ * Строка тех. карты: сколько продукта уходит на ОДНУ порцию. Количества в базовых единицах:
+ * граммы для продуктов в кг, миллилитры для литров, штуки для прочего (см. `productBase`).
+ * `gross` — брутто (сколько берём со склада), `net` — нетто (что попадает в блюдо после обработки).
+ */
+export type TechLine = {productId: string; gross: number; net: number};
+
+export type TechCard = {
+  lines: TechLine[];
+  /** Способ приготовления, текстом. */
+  method?: string;
 };
 
 export type Client = {
@@ -116,6 +138,8 @@ export type CateringEvent = {
   status: EventStatus;
   lines: EventLine[];
   discount: number;
+  /** Обслуживание, % от суммы после скидки. Не задано (старые мероприятия) = 0. */
+  serviceFee?: number;
   prepaid: number;
   notes: string;
   /** Ответственный за мероприятие: он сдаёт акт возврата. */

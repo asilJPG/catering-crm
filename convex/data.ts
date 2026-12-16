@@ -55,7 +55,13 @@ export const snapshot = query({
         : allEvents;
     return {
       db: {
-        catalog: catalog.map(strip),
+        // Продукты, тех. карты и себестоимость — коммерческая тайна: только директор и администратор.
+        catalog: (privileged
+          ? catalog
+          : catalog
+              .filter(item => item.kind !== 'product')
+              .map(({techCard: _techCard, costPrice: _costPrice, ...item}) => item)
+        ).map(strip),
         kits: kits.map(strip),
         clients: clients.map(strip),
         orders: orders.map(strip),
@@ -165,6 +171,28 @@ export const saveCatalogItem = mutation({
   args: {token: v.string(), row: v.object(catalogFields)},
   handler: async (ctx, {token, row}) => {
     requirePrivileged(await requireUser(ctx, token));
+    if (row.kind === 'product' && row.stock === null) {
+      throw new ConvexError('Продукт хранится на складе: укажите остаток');
+    }
+    if (row.techCard) {
+      if (row.kind !== 'dish') throw new ConvexError('Тех. карта есть только у блюд');
+      const ids = row.techCard.lines.map(line => line.productId);
+      if (new Set(ids).size !== ids.length) {
+        throw new ConvexError('Продукт в тех. карте указан дважды');
+      }
+      for (const line of row.techCard.lines) {
+        if (!(line.gross > 0) || line.net < 0 || line.net > line.gross) {
+          throw new ConvexError('Брутто должно быть больше нуля, нетто не больше брутто');
+        }
+        const product = await ctx.db
+          .query('catalog')
+          .withIndex('by_appId', q => q.eq('id', line.productId))
+          .unique();
+        if (!product || product.kind !== 'product') {
+          throw new ConvexError('В тех. карте указан несуществующий продукт');
+        }
+      }
+    }
     const existing = await ctx.db
       .query('catalog')
       .withIndex('by_appId', q => q.eq('id', row.id))
@@ -370,6 +398,16 @@ export const remove = mutation({
       return;
     }
     requirePrivileged(user);
+    if (collection === 'catalog') {
+      // Продукт нельзя удалить, пока он есть в тех. картах: иначе у блюда пропадёт часть состава.
+      const dishes = await ctx.db.query('catalog').collect();
+      const users = dishes.filter(d => d.techCard?.lines.some(line => line.productId === id));
+      if (users.length > 0) {
+        throw new ConvexError(
+          `Продукт есть в тех. картах: ${users.slice(0, 3).map(d => `«${d.name}»`).join(', ')}${users.length > 3 ? ' и др.' : ''}. Сначала уберите его оттуда`,
+        );
+      }
+    }
     const doc = await ctx.db
       .query(collection)
       .withIndex('by_appId', q => q.eq('id', id))
@@ -386,7 +424,8 @@ export const remove = mutation({
  * и сильно раздули бы список.
  */
 const isPublished = (item: {kind: string; formats?: string[]}) =>
-  item.kind !== 'dish' || dishFormats(item as {formats?: MenuFormat[]}).length > 0;
+  item.kind !== 'product' &&
+  (item.kind !== 'dish' || dishFormats(item as {formats?: MenuFormat[]}).length > 0);
 
 export const publicMenu = internalQuery({
   args: {},
@@ -400,6 +439,7 @@ export const publicMenu = internalQuery({
       description: item.description ?? '',
       unit: item.unit,
       price: item.price,
+      weight: item.kind === 'dish' ? (item.weight ?? null) : null,
       formats: item.kind === 'dish' ? dishFormats(item) : null,
       imageId: item.image ? item.id : null,
     }));

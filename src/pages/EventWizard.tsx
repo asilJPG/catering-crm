@@ -29,6 +29,7 @@ import {
   KIND_LABEL,
   KIND_ORDER,
   addDaysISO,
+  DEFAULT_SERVICE_FEE,
   eventTotals,
   money,
   newId,
@@ -47,14 +48,14 @@ import type {
   Client,
   EventFormat,
   Kit,
-  ItemKind,
+  SellKind,
 } from '../lib/types';
 import {ClientFields} from './Clients';
 
 type ISODate = NonNullable<DateInputProps['value']>;
 type ISOTime = NonNullable<TimeInputProps['value']>;
 
-const STEPS: {label: string; kind?: ItemKind}[] = [
+const STEPS: {label: string; kind?: SellKind}[] = [
   {label: 'Детали'},
   {label: 'Меню', kind: 'dish'},
   {label: 'Мебель', kind: 'furniture'},
@@ -63,7 +64,7 @@ const STEPS: {label: string; kind?: ItemKind}[] = [
   {label: 'Итог'},
 ];
 
-const STEP_HINT: Record<ItemKind, string> = {
+const STEP_HINT: Record<SellKind, string> = {
   dish: 'Выберите всё, что нравится клиенту — сумма считается справа.',
   furniture: 'Стулья и столы разных видов. Остаток считается на дату с учётом других мероприятий.',
   equipment: 'Остаток считается на выбранную дату с учётом других мероприятий.',
@@ -90,7 +91,7 @@ function clearDraft(key: string) {
   }
 }
 
-const GALLERY_TITLE: Record<ItemKind, string> = {
+const GALLERY_TITLE: Record<SellKind, string> = {
   dish: 'Меню',
   furniture: 'Мебель',
   equipment: 'Посуда и оборудование',
@@ -104,7 +105,7 @@ function ItemPicker({
   available,
   onChange,
 }: {
-  kind: ItemKind;
+  kind: SellKind;
   quantities: Record<string, number>;
   guests: number;
   available: (item: CatalogItem) => number | null;
@@ -262,6 +263,7 @@ export default function EventWizard() {
       status: 'draft',
       lines: [],
       discount: 0,
+      serviceFee: DEFAULT_SERVICE_FEE,
       prepaid: 0,
       notes: order?.comment ?? '',
       responsible: user.name,
@@ -374,7 +376,7 @@ export default function EventWizard() {
     navigate(`/events/${form.id}`);
   };
 
-  const countFor = (kind: ItemKind) =>
+  const countFor = (kind: SellKind) =>
     form.lines.filter(line => byId.get(line.itemId)?.kind === kind).length;
 
   const dishLines = form.lines.filter(line => byId.get(line.itemId)?.kind === 'dish');
@@ -396,6 +398,12 @@ export default function EventWizard() {
               <SummaryRow
                 label={`Скидка ${form.discount}%`}
                 value={`−${money(totals.discountAmount)}`}
+              />
+            ) : null}
+            {(form.serviceFee ?? 0) > 0 ? (
+              <SummaryRow
+                label={`Обслуживание ${form.serviceFee}%`}
+                value={`+${money(totals.serviceAmount)}`}
               />
             ) : null}
             <Divider />
@@ -649,6 +657,14 @@ export default function EventWizard() {
                         units="%"
                         value={form.discount}
                         onChange={discount => patch({discount})}
+                      />
+                      <NumberInput
+                        label="Обслуживание"
+                        min={0}
+                        max={100}
+                        units="%"
+                        value={form.serviceFee ?? 0}
+                        onChange={serviceFee => patch({serviceFee})}
                       />
                     </Grid>
                   </VStack>

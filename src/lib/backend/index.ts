@@ -26,6 +26,7 @@ export const backend: Backend = convexUrl
       updateOperation: unavailable,
       cancelOperation: unavailable,
       saveCategory: unavailable,
+      writeoffEventProducts: unavailable,
       addCatalogTerm: unavailable,
       renameCatalogTerm: unavailable,
       removeCatalogTerm: unavailable,

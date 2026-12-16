@@ -152,6 +152,9 @@ export default function Estimate() {
             {event.discount > 0 ? (
               <Line label={`Скидка ${event.discount}%`} value={`−${money(totals.discountAmount)}`} />
             ) : null}
+            {(event.serviceFee ?? 0) > 0 ? (
+              <Line label={`Обслуживание ${event.serviceFee}%`} value={`+${money(totals.serviceAmount)}`} />
+            ) : null}
             <Line label="Итого" value={money(totals.total)} isStrong />
             <Line label="Стоимость на гостя" value={money(totals.perGuest)} />
             {paid > 0 ? (

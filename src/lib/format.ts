@@ -14,6 +14,7 @@ import type {
   EventFormat,
   EventStatus,
   ItemKind,
+  SellKind,
   OrderStatus,
 } from './types';
 
@@ -72,9 +73,11 @@ export const KIND_LABEL: Record<ItemKind, string> = {
   furniture: 'Мебель',
   equipment: 'Посуда и оборудование',
   service: 'Персонал и услуги',
+  product: 'Продукты',
 };
 
-export const KIND_ORDER: ItemKind[] = [
+/** Виды, которые продаются и попадают в смету (продукты — нет). */
+export const KIND_ORDER: SellKind[] = [
   'dish',
   'furniture',
   'equipment',
@@ -128,25 +131,30 @@ export const ORDER_STATUS: Record<OrderStatus, {label: string; tone: BadgeTone}>
   };
 
 export type EventTotals = {
-  byKind: Record<ItemKind, number>;
+  byKind: Record<SellKind, number>;
   subtotal: number;
   discountAmount: number;
+  /** Обслуживание: процент от суммы после скидки. */
+  serviceAmount: number;
   total: number;
   perGuest: number;
   due: number;
 };
+
+/** Обслуживание по умолчанию для нового мероприятия, %. */
+export const DEFAULT_SERVICE_FEE = 20;
 
 /**
  * Смета мероприятия. `paid` — сумма проведённых приходов по нему (см. `paidFor`):
  * оплаты ведутся в кассе, поле `prepaid` больше не используется.
  */
 export function eventTotals(
-  event: Pick<CateringEvent, 'lines' | 'discount' | 'guests'>,
+  event: Pick<CateringEvent, 'lines' | 'discount' | 'serviceFee' | 'guests'>,
   catalog: CatalogItem[],
   paid = 0,
 ): EventTotals {
   const byId = new Map(catalog.map(item => [item.id, item]));
-  const byKind: Record<ItemKind, number> = {
+  const byKind: Record<SellKind, number> = {
     dish: 0,
     furniture: 0,
     equipment: 0,
@@ -154,15 +162,17 @@ export function eventTotals(
   };
   for (const line of event.lines) {
     const item = byId.get(line.itemId);
-    if (item) byKind[item.kind] += item.price * line.qty;
+    if (item && item.kind !== 'product') byKind[item.kind] += item.price * line.qty;
   }
   const subtotal = KIND_ORDER.reduce((sum, kind) => sum + byKind[kind], 0);
   const discountAmount = (subtotal * (event.discount || 0)) / 100;
-  const total = subtotal - discountAmount;
+  const serviceAmount = ((subtotal - discountAmount) * (event.serviceFee || 0)) / 100;
+  const total = subtotal - discountAmount + serviceAmount;
   return {
     byKind,
     subtotal,
     discountAmount,
+    serviceAmount,
     total,
     perGuest: event.guests > 0 ? total / event.guests : 0,
     due: total - paid,
@@ -349,3 +359,71 @@ export function termNames(
   names.delete('');
   return [...names].sort((a, b) => a.localeCompare(b, 'ru'));
 }
+
+// ── Тех. карты и продукты ──
+
+/**
+ * Базовая единица тех. карты для продукта: граммы для «кг», миллилитры для «л», иначе штуки.
+ * `factor` — сколько базовых единиц в одной единице хранения продукта.
+ */
+export function productBase(unit: string): {factor: number; label: string} {
+  const normalized = unit.trim().toLowerCase().replace(/\./g, '');
+  if (normalized === 'кг') return {factor: 1000, label: 'г'};
+  if (normalized === 'л') return {factor: 1000, label: 'мл'};
+  return {factor: 1, label: unit.trim() || 'шт.'};
+}
+
+/** Остатки продуктов дробные: округляем до грамма, чтобы не копились хвосты вида 0.30000000000000004. */
+export const round3 = (value: number) => Math.round(value * 1000) / 1000;
+
+/** Себестоимость одной порции: сумма брутто каждого продукта на его себестоимость. */
+export function dishCost(item: Pick<CatalogItem, 'techCard'>, byId: Map<string, CatalogItem>): number {
+  return (item.techCard?.lines ?? []).reduce((sum, line) => {
+    const product = byId.get(line.productId);
+    if (!product) return sum;
+    return sum + (line.gross / productBase(product.unit).factor) * (product.costPrice ?? 0);
+  }, 0);
+}
+
+/**
+ * Сколько продуктов нужно на мероприятие по тех. картам блюд: порции × брутто.
+ * Ключ — id продукта, значение — количество в единицах хранения (кг, л, шт.).
+ * `dishesWithoutCard` — блюда, у которых тех. карты нет (их продукты не учтены).
+ */
+export function eventProductNeeds(
+  event: Pick<CateringEvent, 'lines'>,
+  catalog: CatalogItem[],
+): {needs: Map<string, number>; dishesWithoutCard: string[]} {
+  const byId = new Map(catalog.map(item => [item.id, item]));
+  const needs = new Map<string, number>();
+  const dishesWithoutCard: string[] = [];
+  for (const line of event.lines) {
+    const dish = byId.get(line.itemId);
+    if (!dish || dish.kind !== 'dish') continue;
+    const card = dish.techCard;
+    if (!card || card.lines.length === 0) {
+      dishesWithoutCard.push(dish.name);
+      continue;
+    }
+    for (const part of card.lines) {
+      const product = byId.get(part.productId);
+      if (!product) continue;
+      const qty = (line.qty * part.gross) / productBase(product.unit).factor;
+      needs.set(product.id, round3((needs.get(product.id) ?? 0) + qty));
+    }
+  }
+  return {needs, dishesWithoutCard};
+}
+
+/** Причина списания по тех. картам: по ней находим уже сделанный документ мероприятия. */
+export const TECHCARD_REASON = 'Списание по тех. картам';
+
+/** Списаны ли уже продукты по этому мероприятию (действующий документ). */
+export const techCardWrittenOff = (eventId: string, docs: StockDoc[]) =>
+  docs.find(
+    doc =>
+      doc.kind === 'writeoff' &&
+      doc.status === 'posted' &&
+      doc.eventId === eventId &&
+      doc.reason.startsWith(TECHCARD_REASON),
+  );

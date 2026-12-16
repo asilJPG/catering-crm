@@ -56,6 +56,7 @@ export interface Backend {
   updateOperation(id: string, patch: OperationPatch): Promise<void>;
   cancelOperation(id: string): Promise<void>;
   saveCategory(row: Pick<FinanceCategory, 'id' | 'kind' | 'name' | 'archived'>): Promise<void>;
+  writeoffEventProducts(eventId: string): Promise<void>;
   addCatalogTerm(type: CatalogTerm['type'], kind: ItemKind | undefined, name: string): Promise<void>;
   renameCatalogTerm(
     type: CatalogTerm['type'],

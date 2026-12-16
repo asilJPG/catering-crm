@@ -43,7 +43,10 @@ import {
   PlusIcon,
   SparklesIcon,
   Squares2X2Icon,
+  ClipboardDocumentListIcon,
+  FolderIcon,
   ScaleIcon,
+  ShoppingBagIcon,
   TagIcon,
   TruckIcon,
   UserCircleIcon,
@@ -69,6 +72,7 @@ import Categories from './pages/finance/Categories';
 import FinanceReport from './pages/finance/Report';
 import Operations from './pages/finance/Operations';
 import PrintAct from './pages/PrintAct';
+import Purchase from './pages/stock/Purchase';
 import StockBalance from './pages/stock/StockBalance';
 import StockDocs from './pages/stock/StockDocs';
 import StockJournal from './pages/stock/StockJournal';
@@ -152,6 +156,7 @@ function Navigation() {
 
       <SideNavSection title="Склад">
         {item('Остатки', ArchiveBoxIcon, '/stock', true)}
+        {can.manageStock ? item('Что закупить', ClipboardDocumentListIcon, '/stock/purchase') : null}
         {can.manageStock ? item('Приход товара', TruckIcon, '/stock/receipts') : null}
         {can.manageStock ? item('Списание', MinusCircleIcon, '/stock/writeoffs') : null}
         {can.manageStock ? item('История движения', ArrowsRightLeftIcon, '/stock/journal') : null}
@@ -167,11 +172,12 @@ function Navigation() {
       ) : null}
 
       <SideNavSection title="Каталог">
-        {item('Меню', BookOpenIcon, '/catalog/menu')}
+        {item('Блюда', BookOpenIcon, '/catalog/menu')}
+        {can.manageStock ? item('Продукты', ShoppingBagIcon, '/catalog/products') : null}
         {item('Мебель и посуда', CubeIcon, '/catalog/rental')}
         {item('Персонал и услуги', UserGroupIcon, '/catalog/services')}
         {item('Комплекты', Squares2X2Icon, '/catalog/kits')}
-        {item('Категории позиций', TagIcon, '/catalog/categories')}
+        {item('Папки каталога', FolderIcon, '/catalog/categories')}
         {item('Единицы измерения', ScaleIcon, '/catalog/units')}
       </SideNavSection>
 
@@ -226,12 +232,14 @@ function Shell() {
               <Route path="/events/:eventId/edit" element={<EventWizard key="edit" />} />
               <Route path="/catalog" element={<Navigate to="/catalog/menu" replace />} />
               <Route path="/catalog/menu" element={<Catalog key="menu" section="menu" />} />
+              <Route path="/catalog/products" element={allowed(can.manageStock, <Catalog key="products" section="products" />)} />
               <Route path="/catalog/rental" element={<Catalog key="rental" section="rental" />} />
               <Route path="/catalog/services" element={<Catalog key="services" section="services" />} />
               <Route path="/catalog/kits" element={<Catalog key="kits" section="kits" />} />
               <Route path="/catalog/categories" element={<CatalogTerms key="category" type="category" />} />
               <Route path="/catalog/units" element={<CatalogTerms key="unit" type="unit" />} />
               <Route path="/stock" element={<StockBalance />} />
+              <Route path="/stock/purchase" element={allowed(can.manageStock, <Purchase />)} />
               <Route path="/stock/receipts" element={allowed(can.manageStock, <StockDocs key="receipt" kind="receipt" />)} />
               <Route path="/stock/writeoffs" element={allowed(can.manageStock, <StockDocs key="writeoff" kind="writeoff" />)} />
               <Route path="/stock/journal" element={allowed(can.manageStock, <StockJournal />)} />

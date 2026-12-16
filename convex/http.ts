@@ -116,6 +116,7 @@ http.route({
         description: item.description,
         unit: item.unit,
         price: item.price,
+        ...(item.weight ? {weight: item.weight} : {}),
         ...(item.formats ? {formats: item.formats} : {}),
         imageUrl: item.imageId
           ? `${base}/landing/menu/image/${encodeURIComponent(item.imageId)}`

@@ -6,11 +6,13 @@ import {TextInput} from '@astryxdesign/core/TextInput';
 import {CURRENCY, newId} from '../lib/format';
 import {useStore} from '../lib/store';
 import type {CatalogItem, ItemKind} from '../lib/types';
+import {TermSelect} from './TermSelect';
 import {FormDialog} from './FormDialog';
 
 const KINDS: {value: ItemKind; label: string}[] = [
   {value: 'furniture', label: 'Мебель'},
   {value: 'equipment', label: 'Посуда и оборудование'},
+  {value: 'product', label: 'Продукт (сырьё)'},
 ];
 
 /**
@@ -41,7 +43,7 @@ export function NewStockItemDialog({
     const item: CatalogItem = {
       id: newId('it'),
       kind,
-      category: category.trim() || categories[0] || 'Без категории',
+      category: category.trim() || categories[0] || 'Без папки',
       name: name.trim(),
       unit: unit.trim() || 'шт.',
       price: price ?? 0,
@@ -72,30 +74,40 @@ export function NewStockItemDialog({
         label="Раздел"
         options={KINDS}
         value={kind}
-        onChange={value => setKind(value as ItemKind)}
+        onChange={value => {
+          setKind(value as ItemKind);
+          setCategory('');
+          setUnit(value === 'product' ? 'кг' : 'шт.');
+        }}
       />
-      <TextInput
-        label="Категория"
-        description={
-          categories.length > 0
-            ? `Уже есть: ${categories.slice(0, 5).join(', ')}`
-            : 'Например: Стулья, Столы, Посуда'
-        }
-        value={category}
+      <TermSelect
+        type="category"
+        kind={kind}
+        label="Папка"
+        value={category || categories[0] || ''}
         onChange={setCategory}
       />
-      <HStack gap={3}>
-        <TextInput label="Единица" width="100%" value={unit} onChange={setUnit} />
-        <NumberInput
-          label="Цена аренды"
-          width="100%"
-          min={0}
-          units={CURRENCY}
-          hasClear
-          value={price}
-          onChange={setPrice}
+      {kind === 'product' ? (
+        <Selector
+          label="Единица хранения"
+          options={['кг', 'л', 'шт.'].map(value => ({value, label: value}))}
+          value={unit}
+          onChange={setUnit}
         />
-      </HStack>
+      ) : (
+        <HStack gap={3} vAlign="start">
+          <TextInput label="Единица" width="100%" value={unit} onChange={setUnit} />
+          <NumberInput
+            label="Цена аренды"
+            width="100%"
+            min={0}
+            units={CURRENCY}
+            hasClear
+            value={price}
+            onChange={setPrice}
+          />
+        </HStack>
+      )}
     </FormDialog>
   );
 }

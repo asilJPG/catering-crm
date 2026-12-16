@@ -37,7 +37,7 @@ export function TermSelect({
   const names = termNames(catalog, catalogTerms, type, kind);
   // Значение, которого ещё нет в списке (например, у новой позиции), показываем как есть.
   const all = value && !names.includes(value) ? [...names, value] : names;
-  const noun = type === 'unit' ? 'единицу' : 'категорию';
+  const noun = type === 'unit' ? 'единицу' : 'папку';
 
   const submit = async () => {
     const trimmed = name.trim().replace(/\s+/g, ' ');
@@ -61,7 +61,7 @@ export function TermSelect({
     return (
       <VStack gap={2}>
         <TextInput
-          label={type === 'unit' ? 'Новая единица' : 'Новая категория'}
+          label={type === 'unit' ? 'Новая единица' : 'Новая папка'}
           hasAutoFocus
           placeholder={type === 'unit' ? 'Например: кг, набор, час' : 'Например: Супы'}
           value={name}
@@ -89,7 +89,7 @@ export function TermSelect({
     <Selector
       label={label}
       description={description}
-      placeholder={`Выберите ${type === 'unit' ? 'единицу' : 'категорию'}`}
+      placeholder={`Выберите ${type === 'unit' ? 'единицу' : 'папку'}`}
       hasSearch
       options={[
         ...all.map(item => ({value: item, label: item})),

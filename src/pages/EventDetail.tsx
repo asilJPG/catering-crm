@@ -16,6 +16,7 @@ import {Table, pixel, proportional} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {Heading, Text} from '@astryxdesign/core/Text';
 import {PageFrame} from '../components/PageFrame';
+import {EventProductsCard} from '../components/EventProductsCard';
 import {ReturnActDialog, stockLines} from '../components/ReturnActDialog';
 import {
   EVENT_STATUS,
@@ -272,6 +273,12 @@ export default function EventDetail() {
                 value={`−${money(totals.discountAmount)}`}
               />
             ) : null}
+            {(event.serviceFee ?? 0) > 0 ? (
+              <MoneyRow
+                label={`Обслуживание ${event.serviceFee}%`}
+                value={`+${money(totals.serviceAmount)}`}
+              />
+            ) : null}
             <Divider />
             <MoneyRow label="Итого" value={money(totals.total)} isStrong />
             <MoneyRow label="На гостя" value={money(totals.perGuest)} />
@@ -353,6 +360,8 @@ export default function EventDetail() {
           </VStack>
         </Card>
       ) : null}
+
+      {can.manageStock ? <EventProductsCard event={event} /> : null}
 
       {operationKind ? (
         <OperationDialog kind={operationKind} eventId={event.id} onClose={() => setOperationKind(null)} />

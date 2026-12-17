@@ -592,6 +592,34 @@ export const renameCatalogItem = internalMutation({
 });
 
 /**
+ * Пакетно задаёт форматы блюд («банкет» / «фуршет» / «кофе-брейк») из CLI:
+ * `npx convex run --prod data:setCatalogFormats '{"ids":["…"],"formats":["buffet","coffee_break"]}'`.
+ * Пустой список скрывает блюдо с сайта, как и в карточке каталога.
+ */
+export const setCatalogFormats = internalMutation({
+  args: {
+    ids: v.array(v.string()),
+    formats: v.array(v.union(v.literal('banquet'), v.literal('buffet'), v.literal('coffee_break'))),
+  },
+  handler: async (ctx, {ids, formats}) => {
+    const done: string[] = [];
+    for (const id of ids) {
+      const item = await ctx.db
+        .query('catalog')
+        .withIndex('by_appId', q => q.eq('id', id))
+        .unique();
+      if (!item) {
+        done.push(`${id}: нет позиции`);
+        continue;
+      }
+      await ctx.db.patch(item._id, {formats});
+      done.push(`${item.name}: ${formats.join(', ') || 'нигде'}`);
+    }
+    return done;
+  },
+});
+
+/**
  * Скрыть или вернуть на лендинг сразу несколько позиций из командной строки:
  * npx convex run [--prod] data:setCatalogHidden '{"ids":["..."],"hidden":true}'.
  */

@@ -591,6 +591,30 @@ export const renameCatalogItem = internalMutation({
   },
 });
 
+/**
+ * Скрыть или вернуть на лендинг сразу несколько позиций из командной строки:
+ * npx convex run [--prod] data:setCatalogHidden '{"ids":["..."],"hidden":true}'.
+ */
+export const setCatalogHidden = internalMutation({
+  args: {ids: v.array(v.string()), hidden: v.boolean()},
+  handler: async (ctx, {ids, hidden}) => {
+    const done: string[] = [];
+    for (const id of ids) {
+      const item = await ctx.db
+        .query('catalog')
+        .withIndex('by_appId', q => q.eq('id', id))
+        .unique();
+      if (!item) {
+        done.push(`${id}: нет позиции`);
+        continue;
+      }
+      await ctx.db.patch(item._id, {hidden: hidden ? true : undefined});
+      done.push(`${item.name}: ${hidden ? 'скрыта' : 'показана'}`);
+    }
+    return done;
+  },
+});
+
 // ── Демо-данные: запускаются вручную, ничего не перезаписывают ──
 
 /**

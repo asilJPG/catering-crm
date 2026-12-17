@@ -11,6 +11,7 @@ import {IconButton} from '@astryxdesign/core/IconButton';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {NumberInput} from '@astryxdesign/core/NumberInput';
 import {Selector} from '@astryxdesign/core/Selector';
+import {Switch} from '@astryxdesign/core/Switch';
 import {Tab, TabList} from '@astryxdesign/core/TabList';
 import {
   Table,
@@ -177,6 +178,9 @@ export default function Catalog({section}: {section: CatalogSection}) {
     setDraft(null);
   };
 
+  // Право на правку зависит от открытой вкладки: продукты отделены от меню.
+  const canEdit = tab === 'kits' ? can.has('catalogKits') : can.has(catalogPermissionFor(tab));
+
   // Сортировка по заголовкам колонок. Значения считаются так же, как рисуются в ячейке.
   const {sortedData, sortConfig} = useTableSortableState<CatalogItem>({
     data: visible,
@@ -184,6 +188,7 @@ export default function Catalog({section}: {section: CatalogSection}) {
       price: (a, b) => a.price - b.price,
       cost: (a, b) => dishCost(a, byId) - dishCost(b, byId),
       costPrice: (a, b) => (a.costPrice ?? 0) - (b.costPrice ?? 0),
+      site: (a, b) => Number(!!a.hidden) - Number(!!b.hidden),
       stock: (a, b) =>
         kind === 'product'
           ? (a.stock ?? 0) - (b.stock ?? 0)
@@ -220,6 +225,7 @@ export default function Catalog({section}: {section: CatalogSection}) {
         // умещается в ширину экрана и не прокручивается вбок.
         const meta: string[] = [];
         if (activeCategory === ALL_CATEGORIES && item.category) meta.push(item.category);
+        if (item.hidden) meta.push('Скрыто с сайта');
         if (kind === 'dish') {
           const formats = dishFormats(item);
           meta.push(
@@ -333,6 +339,28 @@ export default function Catalog({section}: {section: CatalogSection}) {
           } satisfies TableColumn<CatalogItem>,
         ]
       : []),
+    // Продукты на лендинг не уходят вообще, выключатель там не нужен.
+    ...(kind !== 'product'
+      ? [
+          {
+            key: 'site',
+            header: 'На сайте',
+            sortable: true,
+            width: pixel(104),
+            align: 'center',
+            renderCell: item => (
+              <Switch
+                label={`Показывать «${item.name}» на сайте`}
+                isLabelHidden
+                size="sm"
+                value={!item.hidden}
+                isDisabled={!canEdit}
+                onChange={show => saveCatalogItem({...item, hidden: show ? undefined : true})}
+              />
+            ),
+          } satisfies TableColumn<CatalogItem>,
+        ]
+      : []),
     {
       key: 'actions',
       header: '',
@@ -361,9 +389,6 @@ export default function Catalog({section}: {section: CatalogSection}) {
       ),
     },
   ];
-
-  // Право на правку зависит от открытой вкладки: продукты отделены от меню.
-  const canEdit = tab === 'kits' ? can.has('catalogKits') : can.has(catalogPermissionFor(tab));
 
   return (
     <PageFrame
@@ -578,6 +603,15 @@ export default function Catalog({section}: {section: CatalogSection}) {
                       }}
                     />
                   </VStack>
+                ) : null}
+                {draft.kind !== 'product' ? (
+                  <Switch
+                    label="Показывать на сайте"
+                    description="Выключите, чтобы позиция осталась в CRM, но пропала из меню на лендинге"
+                    labelSpacing="spread"
+                    value={!draft.hidden}
+                    onChange={show => patch({hidden: show ? undefined : true})}
+                  />
                 ) : null}
                 {draft.kind === 'dish' ? (
                   <MultiSelector

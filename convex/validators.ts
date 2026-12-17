@@ -55,6 +55,8 @@ export const catalogFields = {
   description: v.optional(v.string()),
   image: v.optional(v.string()),
   formats: v.optional(v.array(menuFormat)),
+  /** Снято с публикации вручную: позиция остаётся в CRM, но не уходит на лендинг. */
+  hidden: v.optional(v.boolean()),
   unit: v.string(),
   price: v.number(),
   /** Число для мебели и посуды, null для блюд и услуг. */

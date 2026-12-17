@@ -508,12 +508,14 @@ export const remove = mutation({
 
 /**
  * Что публикуется на лендинге (адреса `/landing/menu*` в convex/http.ts):
+ *  - ничего из того, что скрыто выключателем «Показывать на сайте» (`hidden`);
  *  - блюда с хотя бы одним форматом (`dishFormats`; явный пустой список скрывает блюдо);
  *  - мебель, посуда и оборудование, персонал и услуги — как справочник цен.
  * Порядок — как в каталоге. Фото отдаётся отдельным адресом (`imageId`): они хранятся как data URL
  * и сильно раздули бы список.
  */
-const isPublished = (item: {kind: string; formats?: string[]}) =>
+const isPublished = (item: {kind: string; formats?: string[]; hidden?: boolean}) =>
+  !item.hidden &&
   item.kind !== 'product' &&
   (item.kind !== 'dish' || dishFormats(item as {formats?: MenuFormat[]}).length > 0);
 
@@ -565,6 +567,27 @@ export const setItemImage = internalMutation({
     if (item.image && !overwrite) return 'фото уже есть';
     await ctx.db.patch(item._id, {image});
     return 'ок';
+  },
+});
+
+/**
+ * Переименование позиции каталога из командной строки — для опечаток в данных, которые проще
+ * поправить разом, чем искать позицию в интерфейсе:
+ * npx convex run [--prod] data:renameCatalogItem '{"id":"...","name":"Новое название"}'.
+ */
+export const renameCatalogItem = internalMutation({
+  args: {id: v.string(), name: v.string()},
+  handler: async (ctx, {id, name}) => {
+    const next = name.trim();
+    if (!next) throw new ConvexError('Пустое название');
+    const item = await ctx.db
+      .query('catalog')
+      .withIndex('by_appId', q => q.eq('id', id))
+      .unique();
+    if (!item) return 'нет позиции';
+    if (item.name === next) return 'название уже такое';
+    await ctx.db.patch(item._id, {name: next});
+    return `было «${item.name}», стало «${next}»`;
   },
 });
 

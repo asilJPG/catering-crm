@@ -1,20 +1,27 @@
 import {useMemo, useState} from 'react';
+import {AlertDialog} from '@astryxdesign/core/AlertDialog';
+import {Avatar} from '@astryxdesign/core/Avatar';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
 import {DateInput} from '@astryxdesign/core/DateInput';
 import type {DateInputProps} from '@astryxdesign/core/DateInput';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
+import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Icon} from '@astryxdesign/core/Icon';
-import {IconButton} from '@astryxdesign/core/IconButton';
+import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Switch} from '@astryxdesign/core/Switch';
-import {Table, pixel, proportional} from '@astryxdesign/core/Table';
-import type {TableColumn} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
-import {AlertDialog} from '@astryxdesign/core/AlertDialog';
-import {PencilSquareIcon, PlusIcon, TrashIcon} from '@heroicons/react/24/outline';
+import {
+  ArrowUturnLeftIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  PlusIcon,
+  XMarkIcon,
+} from '@heroicons/react/24/outline';
+import {CheckCircleIcon as CheckCircleSolidIcon} from '@heroicons/react/24/solid';
 import {FormDialog} from '../components/FormDialog';
 import {PageFrame} from '../components/PageFrame';
 import {newId, todayISO} from '../lib/format';
@@ -27,6 +34,7 @@ const NO_ASSIGNEE = 'Не назначен';
 const NO_EVENT = 'Без мероприятия';
 
 type ISODate = NonNullable<DateInputProps['value']>;
+type Filter = 'open' | 'done' | 'all';
 
 const emptyTask = (): TaskItem => ({
   id: '',
@@ -39,23 +47,37 @@ const emptyTask = (): TaskItem => ({
   createdAt: todayISO(),
 });
 
+/** Срок карточки: просрочен — красным бейджем, сегодня — акцентом, иначе серым. */
+function DueLabel({task}: {task: TaskItem}) {
+  if (!task.dueDate) return null;
+  const today = todayISO();
+  if (!task.done && task.dueDate < today) {
+    return <Badge variant="error" label={`Просрочено · ${task.dueDate}`} />;
+  }
+  return (
+    <Text type="supporting" color={!task.done && task.dueDate === today ? 'accent' : 'secondary'}>
+      {task.dueDate === today ? 'Сегодня' : task.dueDate}
+    </Text>
+  );
+}
+
 export default function Tasks() {
   const {tasks, events, people, saveTask, removeTask} = useStore();
   const {user} = useCurrentUser();
   const [draft, setDraft] = useState<TaskItem | null>(null);
   const [toRemove, setToRemove] = useState<TaskItem | null>(null);
-  const [filter, setFilter] = useState<'open' | 'done' | 'all'>('open');
+  const [filter, setFilter] = useState<Filter>('open');
 
   const personName = (id: string) => people.find(p => p.id === id)?.name ?? '';
   const eventTitle = (id: string | null) =>
     id ? (events.find(e => e.id === id)?.title ?? '') : '';
 
-  const rows = useMemo(() => {
-    const visible = tasks.filter(task =>
+  const visible = useMemo(() => {
+    const matched = tasks.filter(task =>
       filter === 'all' ? true : filter === 'done' ? task.done : !task.done,
     );
     // Невыполненные со сроком — вперёд и по сроку; выполненные — в конце.
-    return [...visible].sort((a, b) => {
+    return [...matched].sort((a, b) => {
       if (a.done !== b.done) return a.done ? 1 : -1;
       if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
       if (a.dueDate) return -1;
@@ -64,91 +86,7 @@ export default function Tasks() {
     });
   }, [tasks, filter]);
 
-  const columns: TableColumn<TaskItem>[] = [
-    {
-      key: 'done',
-      header: '',
-      width: pixel(56),
-      renderCell: task => (
-        <Switch
-          label="Выполнено"
-          isLabelHidden
-          value={task.done}
-          onChange={done => saveTask({...task, done})}
-        />
-      ),
-    },
-    {
-      key: 'title',
-      header: 'Задача',
-      width: proportional(3, {minWidth: 220}),
-      renderCell: task => (
-        <Text type="body" weight="medium" color={task.done ? 'secondary' : 'primary'}>
-          {task.title}
-        </Text>
-      ),
-    },
-    {
-      key: 'dueDate',
-      header: 'Срок',
-      width: pixel(130),
-      renderCell: task => {
-        if (!task.dueDate) return '—';
-        const today = todayISO();
-        if (!task.done && task.dueDate < today) {
-          return <Badge variant="error" label={task.dueDate} />;
-        }
-        return (
-          <Text type="body" color={!task.done && task.dueDate === today ? 'accent' : 'secondary'}>
-            {task.dueDate}
-          </Text>
-        );
-      },
-    },
-    {
-      key: 'assignee',
-      header: 'Исполнитель',
-      width: proportional(2, {minWidth: 150}),
-      renderCell: task =>
-        task.assignee ? (
-          <Badge variant="neutral" label={personName(task.assignee) || 'Сотрудник'} />
-        ) : (
-          <Text type="body" color="secondary">
-            Не назначен
-          </Text>
-        ),
-    },
-    {
-      key: 'event',
-      header: 'Мероприятие',
-      width: proportional(2, {minWidth: 160}),
-      renderCell: task => eventTitle(task.eventId) || '—',
-    },
-    {
-      key: 'actions',
-      header: '',
-      width: pixel(96),
-      align: 'end',
-      renderCell: task => (
-        <>
-          <IconButton
-            label="Изменить задачу"
-            variant="ghost"
-            size="sm"
-            icon={<Icon icon={PencilSquareIcon} size="sm" />}
-            onClick={() => setDraft(task)}
-          />
-          <IconButton
-            label="Удалить задачу"
-            variant="ghost"
-            size="sm"
-            icon={<Icon icon={TrashIcon} size="sm" />}
-            onClick={() => setToRemove(task)}
-          />
-        </>
-      ),
-    },
-  ];
+  const openCount = tasks.filter(task => !task.done).length;
 
   const submit = () => {
     if (!draft || !draft.title.trim()) return;
@@ -160,8 +98,6 @@ export default function Tasks() {
     });
     setDraft(null);
   };
-
-  const openCount = tasks.filter(task => !task.done).length;
 
   return (
     <PageFrame
@@ -176,29 +112,81 @@ export default function Tasks() {
         />
       }
     >
-      <Selector
-        label="Показывать"
-        isLabelHidden
-        width={220}
-        options={[
-          {value: 'open', label: `Невыполненные (${openCount})`},
-          {value: 'done', label: 'Выполненные'},
-          {value: 'all', label: 'Все'},
-        ]}
-        value={filter}
-        onChange={value => setFilter(value as 'open' | 'done' | 'all')}
-      />
+      <SegmentedControl label="Фильтр задач" value={filter} onChange={v => setFilter(v as Filter)}>
+        <SegmentedControlItem value="open" label={`Невыполненные (${openCount})`} />
+        <SegmentedControlItem value="done" label="Выполненные" />
+        <SegmentedControlItem value="all" label="Все" />
+      </SegmentedControl>
 
-      <Card padding={0}>
-        {rows.length > 0 ? (
-          <Table data={rows} columns={columns} idKey="id" hasHover />
-        ) : (
+      {visible.length > 0 ? (
+        <div
+          style={{
+            display: 'grid',
+            gap: 16,
+            gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+          }}
+        >
+          {visible.map(task => (
+            <Card key={task.id} padding={4}>
+              <VStack gap={3} height="fill">
+                <HStack gap={2} vAlign="start" hAlign="between">
+                  <span className={task.done ? 'task-icon task-icon--done' : 'task-icon'}>
+                    <Icon icon={CheckCircleSolidIcon} size="md" />
+                  </span>
+                  <DueLabel task={task} />
+                </HStack>
+
+                <Text type="body" weight="semibold" color={task.done ? 'secondary' : 'primary'}>
+                  {task.title}
+                </Text>
+
+                <HStack gap={2} vAlign="center" wrap="wrap">
+                  <Avatar name={personName(task.assignee) || 'НН'} size="xsm" />
+                  <Text type="supporting" color="secondary">
+                    {personName(task.assignee) || NO_ASSIGNEE}
+                  </Text>
+                  {task.eventId ? (
+                    <Badge variant="neutral" label={eventTitle(task.eventId) || 'Мероприятие'} />
+                  ) : null}
+                </HStack>
+
+                <div style={{marginTop: 'auto'}}>
+                  <HStack gap={2} wrap="wrap">
+                    <Button
+                      label={task.done ? 'Вернуть' : 'Выполнить'}
+                      variant="secondary"
+                      size="sm"
+                      icon={<Icon icon={task.done ? ArrowUturnLeftIcon : CheckIcon} size="sm" />}
+                      onClick={() => saveTask({...task, done: !task.done})}
+                    />
+                    <Button
+                      label="Изменить"
+                      variant="secondary"
+                      size="sm"
+                      icon={<Icon icon={ChevronRightIcon} size="sm" />}
+                      onClick={() => setDraft(task)}
+                    />
+                    <Button
+                      label="Удалить"
+                      variant="secondary"
+                      size="sm"
+                      icon={<Icon icon={XMarkIcon} size="sm" />}
+                      onClick={() => setToRemove(task)}
+                    />
+                  </HStack>
+                </div>
+              </VStack>
+            </Card>
+          ))}
+        </div>
+      ) : (
+        <Card padding={0}>
           <EmptyState
             title={filter === 'open' ? 'Невыполненных задач нет' : 'Задач нет'}
             description="Добавьте задачу — её увидят все сотрудники."
           />
-        )}
-      </Card>
+        </Card>
+      )}
 
       <FormDialog
         isOpen={draft !== null}

@@ -11,6 +11,8 @@ export type AppUser = {
   name: string;
   role: Role;
   active: boolean;
+  /** Явно выданные права; не задано — набор по роли (см. lib/permissions). */
+  permissions?: string[];
 };
 
 export type KitItem = {itemId: string; qty: number};

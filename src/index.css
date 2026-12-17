@@ -83,6 +83,23 @@ body,
   color: var(--color-background-surface);
 }
 
+/* Карточки задач и заметок: иконка-плитка со скруглением, как в референсе-расписании. */
+.task-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--color-background-muted);
+  color: var(--color-text-primary);
+  flex: none;
+}
+.task-icon--done {
+  background: var(--color-success-muted, #dff5e8);
+  color: var(--color-text-success, #3e9b6b);
+}
+
 /* Экран входа: светлый фон с мягким серо-голубым свечением. */
 .ayyom-login {
   height: 100%;
@@ -95,7 +112,7 @@ body,
 /* Каталог: папки слева, список позиций справа; на узком экране друг под другом. */
 .catalog-layout {
   display: grid;
-  grid-template-columns: 220px minmax(0, 1fr);
+  grid-template-columns: 264px minmax(0, 1fr);
   gap: 16px;
   align-items: start;
 }
@@ -103,4 +120,26 @@ body,
   .catalog-layout {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* Страница прав доступа: карточки-тумблеры разделов */
+.perm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.perm-card {
+  padding: 12px 14px;
+  border: 1px solid var(--color-border-primary);
+  border-radius: 12px;
+  background: var(--color-background-surface);
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease;
+}
+
+.perm-card--on {
+  border-color: var(--color-border-accent, var(--color-background-accent));
+  background: var(--color-background-muted);
 }

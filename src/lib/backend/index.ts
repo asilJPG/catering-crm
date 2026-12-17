@@ -35,6 +35,7 @@ export const backend: Backend = convexUrl
       listPeople: unavailable,
       createUser: unavailable,
       updateUser: unavailable,
+      setPermissions: unavailable,
       deleteUser: unavailable,
     };
 

@@ -19,7 +19,9 @@ import {
   ArrowRightStartOnRectangleIcon,
   ArrowUpTrayIcon,
   ArrowsRightLeftIcon,
+  BanknotesIcon,
   BookOpenIcon,
+  BuildingStorefrontIcon,
   CalendarDaysIcon,
   CalendarIcon,
   ChartBarIcon,
@@ -31,6 +33,9 @@ import {
   KeyIcon,
   MinusCircleIcon,
   PlusIcon,
+  RectangleGroupIcon,
+  RectangleStackIcon,
+  ShieldCheckIcon,
   SparklesIcon,
   Squares2X2Icon,
   ClipboardDocumentListIcon,
@@ -50,6 +55,7 @@ import Calendar from './pages/Calendar';
 import Estimate from './pages/Estimate';
 import Login from './pages/Login';
 import Users from './pages/Users';
+import Access from './pages/Access';
 import Dashboard from './pages/Dashboard';
 import Orders from './pages/Orders';
 import Events from './pages/Events';
@@ -91,6 +97,16 @@ function Navigation() {
     <SideNavItem label={label} icon={icon} href={href} isSelected={isAt(href, exact)} />
   );
 
+  // Какая папка открыта по умолчанию — та, где лежит текущая страница.
+  const ordersActive =
+    isAt('/orders') ||
+    (isAt('/events') && pathname !== '/events/new') ||
+    isAt('/calendar') ||
+    isAt('/clients');
+  const stockActive = isAt('/stock', true) || isAt('/stock');
+  const financeActive = isAt('/finance');
+  const catalogActive = isAt('/catalog');
+
   return (
     <SideNav
       collapsible
@@ -122,77 +138,108 @@ function Navigation() {
       }
     >
       <SideNavSection title="Действия" isHeaderHidden>
-        <SideNavItem
-          label="Новое мероприятие"
-          icon={PlusIcon}
-          href="/events/new"
-          isSelected={pathname === '/events/new'}
-        />
+        {can.has('events') ? (
+          <SideNavItem
+            label="Новое мероприятие"
+            icon={PlusIcon}
+            href="/events/new"
+            isSelected={pathname === '/events/new'}
+          />
+        ) : null}
         {item('Главная', HomeIcon, '/')}
+        {can.has('tasks') ? (
+          <SideNavItem
+            label="Задачи"
+            icon={CheckCircleIcon}
+            href="/tasks"
+            isSelected={isAt('/tasks')}
+            endContent={
+              openTasks > 0 ? <Badge variant="error" label={String(openTasks)} /> : undefined
+            }
+          />
+        ) : null}
+        {can.has('notes') ? item('Заметки', DocumentTextIcon, '/notes') : null}
+      </SideNavSection>
+
+      <SideNavSection title="Разделы" isHeaderHidden>
         <SideNavItem
-          label="Задачи"
-          icon={CheckCircleIcon}
-          href="/tasks"
-          isSelected={isAt('/tasks')}
-          endContent={
-            openTasks > 0 ? <Badge variant="error" label={String(openTasks)} /> : undefined
-          }
-        />
-        {item('Заметки', DocumentTextIcon, '/notes')}
-      </SideNavSection>
+          label="Заказы"
+          icon={RectangleStackIcon}
+          collapsible={{defaultIsCollapsed: !ordersActive}}
+        >
+          {can.has('orders') ? (
+            <SideNavItem
+              label="Онлайн-заявки"
+              icon={InboxArrowDownIcon}
+              href="/orders"
+              isSelected={isAt('/orders')}
+              endContent={
+                newOrders > 0 ? <Badge variant="info" label={String(newOrders)} /> : undefined
+              }
+            />
+          ) : null}
+          {can.has('events') ? (
+            <SideNavItem
+              label={can.viewAllEvents ? 'Мероприятия' : 'Мои мероприятия'}
+              icon={CalendarDaysIcon}
+              href="/events"
+              isSelected={isAt('/events') && pathname !== '/events/new'}
+            />
+          ) : null}
+          {can.has('calendar') ? item('Календарь', CalendarIcon, '/calendar') : null}
+          {can.has('clients') ? item('Клиенты', UsersIcon, '/clients') : null}
+        </SideNavItem>
 
-      <SideNavSection title="Заказы">
         <SideNavItem
-          label="Онлайн-заявки"
-          icon={InboxArrowDownIcon}
-          href="/orders"
-          isSelected={isAt('/orders')}
-          endContent={
-            newOrders > 0 ? <Badge variant="info" label={String(newOrders)} /> : undefined
-          }
-        />
+          label="Склад"
+          icon={BuildingStorefrontIcon}
+          collapsible={{defaultIsCollapsed: !stockActive}}
+        >
+          {can.has('stock') ? item('Остатки', ArchiveBoxIcon, '/stock', true) : null}
+          {can.has('stockPurchase')
+            ? item('Что закупить', ClipboardDocumentListIcon, '/stock/purchase')
+            : null}
+          {can.has('stockReceipt') ? item('Приход товара', TruckIcon, '/stock/receipts') : null}
+          {can.has('stockWriteoff') ? item('Списание', MinusCircleIcon, '/stock/writeoffs') : null}
+          {can.has('stockJournal')
+            ? item('История движения', ArrowsRightLeftIcon, '/stock/journal')
+            : null}
+        </SideNavItem>
+
+        {can.viewMoney ? (
+          <SideNavItem
+            label="Деньги"
+            icon={BanknotesIcon}
+            collapsible={{defaultIsCollapsed: !financeActive}}
+          >
+            {can.has('financeIncome') ? item('Доходы', ArrowDownTrayIcon, '/finance/income') : null}
+            {can.has('financeExpense')
+              ? item('Расходы', ArrowUpTrayIcon, '/finance/expenses')
+              : null}
+            {can.has('financeReport') ? item('Прибыль', ChartBarIcon, '/finance/report') : null}
+            {can.has('financeCategories') ? item('Статьи', TagIcon, '/finance/categories') : null}
+          </SideNavItem>
+        ) : null}
+
         <SideNavItem
-          label={can.viewAllEvents ? 'Мероприятия' : 'Мои мероприятия'}
-          icon={CalendarDaysIcon}
-          href="/events"
-          isSelected={isAt('/events') && pathname !== '/events/new'}
-        />
-        {item('Календарь', CalendarIcon, '/calendar')}
-        {item('Клиенты', UsersIcon, '/clients')}
+          label="Каталог"
+          icon={RectangleGroupIcon}
+          collapsible={{defaultIsCollapsed: !catalogActive}}
+        >
+          {item('Блюда', BookOpenIcon, '/catalog/menu')}
+          {can.has('catalogProducts')
+            ? item('Продукты', ShoppingBagIcon, '/catalog/products')
+            : null}
+          {item('Мебель и посуда', CubeIcon, '/catalog/rental')}
+          {item('Персонал и услуги', UserGroupIcon, '/catalog/services')}
+          {item('Комплекты', Squares2X2Icon, '/catalog/kits')}
+          {item('Папки каталога', FolderIcon, '/catalog/categories')}
+          {item('Единицы измерения', ScaleIcon, '/catalog/units')}
+        </SideNavItem>
+
+        {can.manageUsers ? item('Сотрудники', KeyIcon, '/users') : null}
+        {can.manageUsers ? item('Права доступа', ShieldCheckIcon, '/users/access') : null}
       </SideNavSection>
-
-      <SideNavSection title="Склад">
-        {item('Остатки', ArchiveBoxIcon, '/stock', true)}
-        {can.manageStock
-          ? item('Что закупить', ClipboardDocumentListIcon, '/stock/purchase')
-          : null}
-        {can.manageStock ? item('Приход товара', TruckIcon, '/stock/receipts') : null}
-        {can.manageStock ? item('Списание', MinusCircleIcon, '/stock/writeoffs') : null}
-        {can.manageStock ? item('История движения', ArrowsRightLeftIcon, '/stock/journal') : null}
-      </SideNavSection>
-
-      {can.viewFinance ? (
-        <SideNavSection title="Деньги">
-          {item('Доходы', ArrowDownTrayIcon, '/finance/income')}
-          {item('Расходы', ArrowUpTrayIcon, '/finance/expenses')}
-          {item('Прибыль', ChartBarIcon, '/finance/report')}
-          {item('Категории', TagIcon, '/finance/categories')}
-        </SideNavSection>
-      ) : null}
-
-      <SideNavSection title="Каталог">
-        {item('Блюда', BookOpenIcon, '/catalog/menu')}
-        {can.manageStock ? item('Продукты', ShoppingBagIcon, '/catalog/products') : null}
-        {item('Мебель и посуда', CubeIcon, '/catalog/rental')}
-        {item('Персонал и услуги', UserGroupIcon, '/catalog/services')}
-        {item('Комплекты', Squares2X2Icon, '/catalog/kits')}
-        {item('Папки каталога', FolderIcon, '/catalog/categories')}
-        {item('Единицы измерения', ScaleIcon, '/catalog/units')}
-      </SideNavSection>
-
-      {can.manageUsers ? (
-        <SideNavSection title="Настройки">{item('Сотрудники', KeyIcon, '/users')}</SideNavSection>
-      ) : null}
     </SideNav>
   );
 }
@@ -232,17 +279,29 @@ function Shell() {
           >
             <Routes>
               <Route path="/" element={<Dashboard />} />
-              <Route path="/orders" element={<Orders />} />
-              <Route path="/calendar" element={<Calendar />} />
-              <Route path="/events" element={<Events />} />
-              <Route path="/events/new" element={<EventWizard key="new" />} />
-              <Route path="/events/:eventId" element={<EventDetail />} />
-              <Route path="/events/:eventId/edit" element={<EventWizard key="edit" />} />
+              <Route path="/orders" element={allowed(can.has('orders'), <Orders />)} />
+              <Route path="/calendar" element={allowed(can.has('calendar'), <Calendar />)} />
+              <Route path="/events" element={allowed(can.has('events'), <Events />)} />
+              <Route
+                path="/events/new"
+                element={allowed(can.has('events'), <EventWizard key="new" />)}
+              />
+              <Route
+                path="/events/:eventId"
+                element={allowed(can.has('events'), <EventDetail />)}
+              />
+              <Route
+                path="/events/:eventId/edit"
+                element={allowed(can.has('events'), <EventWizard key="edit" />)}
+              />
               <Route path="/catalog" element={<Navigate to="/catalog/menu" replace />} />
               <Route path="/catalog/menu" element={<Catalog key="menu" section="menu" />} />
               <Route
                 path="/catalog/products"
-                element={allowed(can.manageStock, <Catalog key="products" section="products" />)}
+                element={allowed(
+                  can.has('catalogProducts'),
+                  <Catalog key="products" section="products" />,
+                )}
               />
               <Route path="/catalog/rental" element={<Catalog key="rental" section="rental" />} />
               <Route
@@ -255,34 +314,56 @@ function Shell() {
                 element={<CatalogTerms key="category" type="category" />}
               />
               <Route path="/catalog/units" element={<CatalogTerms key="unit" type="unit" />} />
-              <Route path="/stock" element={<StockBalance />} />
-              <Route path="/stock/purchase" element={allowed(can.manageStock, <Purchase />)} />
+              <Route path="/stock" element={allowed(can.has('stock'), <StockBalance />)} />
+              <Route
+                path="/stock/purchase"
+                element={allowed(can.has('stockPurchase'), <Purchase />)}
+              />
               <Route
                 path="/stock/receipts"
-                element={allowed(can.manageStock, <StockDocs key="receipt" kind="receipt" />)}
+                element={allowed(
+                  can.has('stockReceipt'),
+                  <StockDocs key="receipt" kind="receipt" />,
+                )}
               />
               <Route
                 path="/stock/writeoffs"
-                element={allowed(can.manageStock, <StockDocs key="writeoff" kind="writeoff" />)}
+                element={allowed(
+                  can.has('stockWriteoff'),
+                  <StockDocs key="writeoff" kind="writeoff" />,
+                )}
               />
-              <Route path="/stock/journal" element={allowed(can.manageStock, <StockJournal />)} />
+              <Route
+                path="/stock/journal"
+                element={allowed(can.has('stockJournal'), <StockJournal />)}
+              />
               <Route
                 path="/finance/income"
-                element={allowed(can.viewFinance, <Operations key="income" kind="income" />)}
+                element={allowed(
+                  can.has('financeIncome'),
+                  <Operations key="income" kind="income" />,
+                )}
               />
               <Route
                 path="/finance/expenses"
-                element={allowed(can.viewFinance, <Operations key="expense" kind="expense" />)}
+                element={allowed(
+                  can.has('financeExpense'),
+                  <Operations key="expense" kind="expense" />,
+                )}
               />
-              <Route path="/finance/report" element={allowed(can.viewFinance, <FinanceReport />)} />
+              <Route
+                path="/finance/report"
+                element={allowed(can.has('financeReport'), <FinanceReport />)}
+              />
               <Route
                 path="/finance/categories"
-                element={allowed(can.viewFinance, <Categories />)}
+                element={allowed(can.has('financeCategories'), <Categories />)}
               />
-              <Route path="/clients" element={<Clients />} />
-              <Route path="/tasks" element={<Tasks />} />
-              <Route path="/notes" element={<Notes />} />
+              <Route path="/clients" element={allowed(can.has('clients'), <Clients />)} />
+              <Route path="/tasks" element={allowed(can.has('tasks'), <Tasks />)} />
+              <Route path="/notes" element={allowed(can.has('notes'), <Notes />)} />
               <Route path="/users" element={allowed(can.manageUsers, <Users />)} />
+              <Route path="/users/access" element={allowed(can.manageUsers, <Access />)} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </AppShell>

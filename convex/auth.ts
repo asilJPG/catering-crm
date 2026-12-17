@@ -9,6 +9,7 @@ import {
   userFor,
 } from './lib';
 import {assignableRole} from './validators';
+import {PERMISSION_KEYS} from '../src/lib/permissions';
 
 // Хеширование паролей (нужен Node) живёт в authNode.ts. Здесь — всё, что работает с базой.
 
@@ -171,6 +172,27 @@ export const deleteUser = mutation({
       .collect();
     for (const session of sessions) await ctx.db.delete(session._id);
     await ctx.db.delete(target);
+  },
+});
+
+/**
+ * Выдача прав сотруднику: список ключей из src/lib/permissions.
+ * Пустой список — доступа нет никуда, кроме главной. Администратору права не режем,
+ * иначе можно остаться без того, кто их вернёт.
+ */
+export const setPermissions = mutation({
+  args: {token: v.string(), id: v.string(), permissions: v.array(v.string())},
+  handler: async (ctx, {token, id, permissions}) => {
+    const admin = await userFor(ctx, token);
+    if (!admin || admin.role !== 'admin') {
+      throw new ConvexError('Только администратор может управлять сотрудниками');
+    }
+    const target = ctx.db.normalizeId('users', id);
+    const user = target ? await ctx.db.get(target) : null;
+    if (!target || !user) throw new ConvexError('Сотрудник не найден');
+    if (user.role === 'admin') throw new ConvexError('У администратора всегда полный доступ');
+    const known = new Set<string>(PERMISSION_KEYS);
+    await ctx.db.patch(target, {permissions: permissions.filter(key => known.has(key))});
   },
 });
 

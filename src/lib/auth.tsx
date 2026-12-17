@@ -58,5 +58,5 @@ export function useAuth(): Auth {
 export function useCurrentUser() {
   const {user} = useAuth();
   if (!user) throw new Error('useCurrentUser used while signed out');
-  return {user, can: permissionsFor(user.role)};
+  return {user, can: permissionsFor(user)};
 }

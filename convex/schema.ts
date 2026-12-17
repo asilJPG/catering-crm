@@ -40,6 +40,8 @@ export default defineSchema({
     role,
     active: v.boolean(),
     passHash: v.string(),
+    /** Явно выданные права (ключи из src/lib/permissions). Не задано — набор по роли. */
+    permissions: v.optional(v.array(v.string())),
   }).index('by_passHash', ['passHash']),
 
   sessions: defineTable({

@@ -2,6 +2,7 @@ import {ConvexError} from 'convex/values';
 import type {Doc} from './_generated/dataModel';
 import type {MutationCtx, QueryCtx} from './_generated/server';
 import type {AppUser} from '../src/lib/types';
+import {hasPermission, type PermissionKey} from '../src/lib/permissions';
 
 export const SESSION_MS = 30 * 24 * 3600 * 1000;
 export const LOGIN_WINDOW_MS = 10 * 60 * 1000;
@@ -15,6 +16,7 @@ export const toAppUser = (user: Doc<'users'>): AppUser => ({
   name: user.name,
   role: user.role,
   active: user.active,
+  ...(user.permissions ? {permissions: user.permissions} : {}),
 });
 
 /** Пользователь по токену сессии; null, если сессии нет, она истекла или доступ отключён. */
@@ -42,6 +44,14 @@ export const isPrivileged = (user: Doc<'users'>) =>
 
 export function requirePrivileged(user: Doc<'users'>) {
   if (!isPrivileged(user)) throw new ConvexError('Недостаточно прав для этого действия');
+}
+
+/** Есть ли у пользователя право: явно выданное, иначе набор его роли. */
+export const can = (user: Doc<'users'>, key: PermissionKey) => hasPermission(user, key);
+
+/** Проверка права на сервере; интерфейс прячет то же самое, но решает сервер. */
+export function requirePermission(user: Doc<'users'>, key: PermissionKey) {
+  if (!hasPermission(user, key)) throw new ConvexError('Недостаточно прав для этого действия');
 }
 
 /** Убирает служебные поля Convex: интерфейс работает со своим `id`. */

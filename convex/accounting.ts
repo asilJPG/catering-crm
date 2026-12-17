@@ -5,7 +5,7 @@ import {
   DOC_PREFIX,
   ensureDefaultCategories,
   nextNumber,
-  requirePrivileged,
+  requirePermission,
   requireUser,
   todayOnServer,
 } from './lib';
@@ -13,7 +13,7 @@ import {round3, techCardWrittenOff, TECHCARD_REASON, eventProductNeeds} from '..
 import type {CatalogItem, StockDoc} from '../src/lib/types';
 import {newFinanceV, newStockDocV, moneyKind, paymentMethod} from './validators';
 
-// Касса и склад. Всё только для директора и администратора (решение владельца).
+// Касса и склад. Доступ — по правам, выданным на странице «Сотрудники».
 // Документы не удаляются: отмена оставляет запись и выполняет обратное движение.
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -42,7 +42,7 @@ export const createOperation = mutation({
   args: {token: v.string(), row: newFinanceV},
   handler: async (ctx, {token, row}) => {
     const user = await requireUser(ctx, token);
-    requirePrivileged(user);
+    requirePermission(user, row.kind === 'income' ? 'financeIncome' : 'financeExpense');
     checkDate(row.date);
     if (!(row.amount > 0)) throw new ConvexError('Сумма должна быть больше нуля');
     const exists = await ctx.db
@@ -97,12 +97,13 @@ export const updateOperation = mutation({
     }),
   },
   handler: async (ctx, {token, id, patch}) => {
-    requirePrivileged(await requireUser(ctx, token));
+    const user = await requireUser(ctx, token);
     const op = await ctx.db
       .query('finance')
       .withIndex('by_appId', q => q.eq('id', id))
       .unique();
     if (!op) throw new ConvexError('Операция не найдена');
+    requirePermission(user, op.kind === 'income' ? 'financeIncome' : 'financeExpense');
     if (op.status !== 'posted') throw new ConvexError('Отменённую операцию изменить нельзя');
     if (op.source !== 'manual') {
       throw new ConvexError('Этот расход создан приходом товара — меняйте сам приход');
@@ -128,12 +129,13 @@ export const updateOperation = mutation({
 export const cancelOperation = mutation({
   args: {token: v.string(), id: v.string()},
   handler: async (ctx, {token, id}) => {
-    requirePrivileged(await requireUser(ctx, token));
+    const user = await requireUser(ctx, token);
     const op = await ctx.db
       .query('finance')
       .withIndex('by_appId', q => q.eq('id', id))
       .unique();
     if (!op) throw new ConvexError('Операция не найдена');
+    requirePermission(user, op.kind === 'income' ? 'financeIncome' : 'financeExpense');
     if (op.status === 'cancelled') return;
     if (op.source === 'stock') {
       throw new ConvexError('Этот расход создан приходом товара — отмените сам приход');
@@ -150,7 +152,7 @@ export const saveCategory = mutation({
     row: v.object({id: v.string(), kind: moneyKind, name: v.string(), archived: v.boolean()}),
   },
   handler: async (ctx, {token, row}) => {
-    requirePrivileged(await requireUser(ctx, token));
+    requirePermission(await requireUser(ctx, token), 'financeCategories');
     const name = row.name.trim();
     if (!name) throw new ConvexError('Укажите название категории');
     const existing = await categoryById(ctx, row.id);
@@ -171,7 +173,7 @@ export const createStockDoc = mutation({
   args: {token: v.string(), row: newStockDocV},
   handler: async (ctx, {token, row}) => {
     const user = await requireUser(ctx, token);
-    requirePrivileged(user);
+    requirePermission(user, row.kind === 'receipt' ? 'stockReceipt' : 'stockWriteoff');
     checkDate(row.date);
     if (row.lines.length === 0) throw new ConvexError('Добавьте хотя бы одну позицию');
     const exists = await ctx.db
@@ -280,7 +282,7 @@ export const writeoffEventProducts = mutation({
   args: {token: v.string(), eventId: v.string()},
   handler: async (ctx, {token, eventId}) => {
     const user = await requireUser(ctx, token);
-    requirePrivileged(user);
+    requirePermission(user, 'stockWriteoff');
     const event = await ctx.db
       .query('events')
       .withIndex('by_appId', q => q.eq('id', eventId))
@@ -332,12 +334,13 @@ export const writeoffEventProducts = mutation({
 export const cancelStockDoc = mutation({
   args: {token: v.string(), id: v.string()},
   handler: async (ctx, {token, id}) => {
-    requirePrivileged(await requireUser(ctx, token));
+    const user = await requireUser(ctx, token);
     const doc = await ctx.db
       .query('stockDocs')
       .withIndex('by_appId', q => q.eq('id', id))
       .unique();
     if (!doc) throw new ConvexError('Документ не найден');
+    requirePermission(user, doc.kind === 'receipt' ? 'stockReceipt' : 'stockWriteoff');
     if (doc.status === 'cancelled') return;
 
     const items = [];

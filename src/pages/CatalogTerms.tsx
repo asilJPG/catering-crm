@@ -64,7 +64,7 @@ export default function CatalogTerms({type}: {type: CatalogTerm['type']}) {
       ),
     },
     {key: 'count', header: 'Позиций', width: pixel(100), align: 'end'},
-    ...(can.editCatalog
+    ...(can.has('catalogTerms')
       ? [
           {
             key: 'actions',
@@ -96,7 +96,7 @@ export default function CatalogTerms({type}: {type: CatalogTerm['type']}) {
         <VStack gap={3}>
           <HStack hAlign="between" vAlign="center">
             <Heading level={3}>{title}</Heading>
-            {can.editCatalog ? (
+            {can.has('catalogTerms') ? (
               <Button
                 label={type === 'unit' ? 'Новая единица' : 'Новая папка'}
                 variant="secondary"

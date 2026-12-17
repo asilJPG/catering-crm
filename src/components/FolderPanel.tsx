@@ -64,7 +64,7 @@ export function FolderPanel({
       <VStack gap={2}>
         <TreeList
           aria-label="Папки"
-          density="compact"
+          density="spacious"
           items={[
             {
               id: ALL_FOLDERS,

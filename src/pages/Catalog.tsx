@@ -11,7 +11,13 @@ import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {NumberInput} from '@astryxdesign/core/NumberInput';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Tab, TabList} from '@astryxdesign/core/TabList';
-import {Table, pixel, proportional} from '@astryxdesign/core/Table';
+import {
+  Table,
+  pixel,
+  proportional,
+  useTableSortable,
+  useTableSortableState,
+} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import {FileInput} from '@astryxdesign/core/FileInput';
@@ -45,6 +51,7 @@ import {
   termNames,
   todayISO,
 } from '../lib/format';
+import {catalogPermissionFor} from '../lib/permissions';
 import {fileToDataUrl} from '../lib/image';
 import {useStore} from '../lib/store';
 import {visualFor} from '../lib/visual';
@@ -66,7 +73,8 @@ const SECTIONS: Record<CatalogSection, {title: string; subtitle: string; kinds: 
   },
   products: {
     title: 'Продукты',
-    subtitle: 'Сырьё для технологических карт. Остаток и себестоимость считаются по приходам товара',
+    subtitle:
+      'Сырьё для технологических карт. Остаток и себестоимость считаются по приходам товара',
     kinds: ['product'],
   },
   rental: {
@@ -74,8 +82,16 @@ const SECTIONS: Record<CatalogSection, {title: string; subtitle: string; kinds: 
     subtitle: 'Всё, что выдаётся на мероприятия со склада: цены аренды и общий остаток',
     kinds: ['furniture', 'equipment'],
   },
-  services: {title: 'Персонал и услуги', subtitle: 'Официанты, повара, доставка и монтаж', kinds: ['service']},
-  kits: {title: 'Комплекты', subtitle: 'Готовые наборы: выбираются в мероприятие целиком', kinds: []},
+  services: {
+    title: 'Персонал и услуги',
+    subtitle: 'Официанты, повара, доставка и монтаж',
+    kinds: ['service'],
+  },
+  kits: {
+    title: 'Комплекты',
+    subtitle: 'Готовые наборы: выбираются в мероприятие целиком',
+    kinds: [],
+  },
 };
 
 export default function Catalog({section}: {section: CatalogSection}) {
@@ -115,11 +131,8 @@ export default function Catalog({section}: {section: CatalogSection}) {
         item.category.toLowerCase().includes(needle),
     )
     .sort(
-      (a, b) =>
-        a.category.localeCompare(b.category, 'ru') ||
-        a.name.localeCompare(b.name, 'ru'),
+      (a, b) => a.category.localeCompare(b.category, 'ru') || a.name.localeCompare(b.name, 'ru'),
     );
-
 
   const startNew = () => {
     setCardTab('main');
@@ -129,7 +142,8 @@ export default function Catalog({section}: {section: CatalogSection}) {
       // Открыта вкладка категории — новая позиция создаётся сразу в ней.
       category: activeCategory !== ALL_CATEGORIES ? activeCategory : (categories[0] ?? ''),
       name: '',
-      unit: kind === 'dish' ? 'порц.' : kind === 'service' ? 'чел.' : kind === 'product' ? 'кг' : 'шт.',
+      unit:
+        kind === 'dish' ? 'порц.' : kind === 'service' ? 'чел.' : kind === 'product' ? 'кг' : 'шт.',
       price: 0,
       stock: hasStock(kind) ? 0 : null,
       // Новое блюдо по умолчанию подходит ко всем форматам; лишнее снимают в форме.
@@ -159,6 +173,23 @@ export default function Catalog({section}: {section: CatalogSection}) {
     setDraft(null);
   };
 
+  // Сортировка по заголовкам колонок. Значения считаются так же, как рисуются в ячейке.
+  const {sortedData, sortConfig} = useTableSortableState<CatalogItem>({
+    data: visible,
+    comparators: {
+      price: (a, b) => a.price - b.price,
+      cost: (a, b) => dishCost(a, byId) - dishCost(b, byId),
+      costPrice: (a, b) => (a.costPrice ?? 0) - (b.costPrice ?? 0),
+      stock: (a, b) =>
+        kind === 'product'
+          ? (a.stock ?? 0) - (b.stock ?? 0)
+          : (a.stock ?? 0) -
+            reservedOnDay(reservations, a.id, today) -
+            ((b.stock ?? 0) - reservedOnDay(reservations, b.id, today)),
+    },
+  });
+  const sortPlugin = useTableSortable<CatalogItem>(sortConfig);
+
   const columns: TableColumn<CatalogItem>[] = [
     ...(kind !== 'service'
       ? [
@@ -178,6 +209,7 @@ export default function Catalog({section}: {section: CatalogSection}) {
     {
       key: 'name',
       header: 'Название',
+      sortable: true,
       width: proportional(3, {minWidth: 90}),
       renderCell: item => {
         // Папка, форматы и выход живут второй строкой под названием: так таблица
@@ -214,7 +246,8 @@ export default function Catalog({section}: {section: CatalogSection}) {
           {
             key: 'price',
             header: 'Цена',
-            width: pixel(104),
+            sortable: true,
+            width: pixel(124),
             align: 'end',
             renderCell: item => (
               <VStack gap={0} hAlign="end">
@@ -233,7 +266,8 @@ export default function Catalog({section}: {section: CatalogSection}) {
           {
             key: 'cost',
             header: 'Себестоимость',
-            width: pixel(120),
+            sortable: true,
+            width: pixel(158),
             align: 'end',
             renderCell: item => {
               if (!item.techCard || item.techCard.lines.length === 0) {
@@ -252,17 +286,23 @@ export default function Catalog({section}: {section: CatalogSection}) {
           {
             key: 'stock',
             header: 'Остаток',
-            width: pixel(96),
+            sortable: true,
+            width: pixel(116),
             align: 'end',
             renderCell: item => `${item.stock ?? 0} ${item.unit}`,
           } satisfies TableColumn<CatalogItem>,
           {
             key: 'costPrice',
             header: 'Себестоимость',
-            width: pixel(120),
+            sortable: true,
+            width: pixel(158),
             align: 'end',
             renderCell: item =>
-              item.costPrice ? `${money(item.costPrice)} / ${item.unit}` : <Badge variant="neutral" label="Нет цены" />,
+              item.costPrice ? (
+                `${money(item.costPrice)} / ${item.unit}`
+              ) : (
+                <Badge variant="neutral" label="Нет цены" />
+              ),
           } satisfies TableColumn<CatalogItem>,
         ]
       : []),
@@ -271,7 +311,8 @@ export default function Catalog({section}: {section: CatalogSection}) {
           {
             key: 'stock',
             header: 'Свободно',
-            width: pixel(118),
+            sortable: true,
+            width: pixel(138),
             align: 'end',
             renderCell: item => {
               const reserved = reservedOnDay(reservations, item.id, today);
@@ -317,12 +358,15 @@ export default function Catalog({section}: {section: CatalogSection}) {
     },
   ];
 
+  // Право на правку зависит от открытой вкладки: продукты отделены от меню.
+  const canEdit = tab === 'kits' ? can.has('catalogKits') : can.has(catalogPermissionFor(tab));
+
   return (
     <PageFrame
       title={config.title}
-      subtitle={can.editCatalog ? config.subtitle : `${config.subtitle}. Только просмотр`}
+      subtitle={canEdit ? config.subtitle : `${config.subtitle}. Только просмотр`}
       actions={
-        can.editCatalog && tab !== 'kits' ? (
+        canEdit && tab !== 'kits' ? (
           <Button
             label="Добавить позицию"
             variant="primary"
@@ -330,21 +374,23 @@ export default function Catalog({section}: {section: CatalogSection}) {
             onClick={startNew}
           />
         ) : undefined
-      }>
+      }
+    >
       {config.kinds.length > 1 ? (
         <TabList
           value={tab}
           onChange={value => {
             setTab(value as ItemKind);
             setCategory(ALL_CATEGORIES);
-          }}>
+          }}
+        >
           {config.kinds.map(value => (
             <Tab key={value} value={value} label={KIND_LABEL[value]} />
           ))}
         </TabList>
       ) : null}
 
-      {tab === 'kits' ? <KitsManager canEdit={can.editCatalog} /> : null}
+      {tab === 'kits' ? <KitsManager canEdit={canEdit} /> : null}
 
       {tab !== 'kits' ? (
         <div className="catalog-layout">
@@ -354,7 +400,7 @@ export default function Catalog({section}: {section: CatalogSection}) {
             total={kindTotal}
             active={activeCategory}
             onSelect={setCategory}
-            canEdit={can.editCatalog}
+            canEdit={canEdit}
           />
           <VStack gap={3}>
             <HStack>
@@ -373,8 +419,9 @@ export default function Catalog({section}: {section: CatalogSection}) {
             <Card padding={0}>
               {visible.length > 0 ? (
                 <Table
-                  data={visible}
-                  columns={columns.filter(column => can.editCatalog || column.key !== 'actions')}
+                  data={sortedData}
+                  columns={columns.filter(column => canEdit || column.key !== 'actions')}
+                  plugins={{sort: sortPlugin}}
                   idKey="id"
                   hasHover
                 />
@@ -383,7 +430,7 @@ export default function Catalog({section}: {section: CatalogSection}) {
                   title="Позиций нет"
                   description="Добавьте позицию, чтобы её можно было выбрать в мероприятии."
                   actions={
-                    can.editCatalog ? (
+                    canEdit ? (
                       <Button label="Добавить позицию" variant="secondary" onClick={startNew} />
                     ) : undefined
                   }
@@ -400,7 +447,8 @@ export default function Catalog({section}: {section: CatalogSection}) {
         width={draft?.kind === 'dish' ? 680 : 520}
         isSubmitDisabled={!draft || !draft.name.trim()}
         onClose={() => setDraft(null)}
-        onSubmit={submit}>
+        onSubmit={submit}
+      >
         {draft ? (
           <>
             {draft.kind === 'dish' ? (
@@ -432,9 +480,7 @@ export default function Catalog({section}: {section: CatalogSection}) {
                 isOptional
                 rows={10}
                 value={draft.techCard?.method ?? ''}
-                onChange={method =>
-                  patch({techCard: {lines: draft.techCard?.lines ?? [], method}})
-                }
+                onChange={method => patch({techCard: {lines: draft.techCard?.lines ?? [], method}})}
               />
             ) : null}
 
@@ -493,7 +539,10 @@ export default function Catalog({section}: {section: CatalogSection}) {
                     triggerDisplay="labels"
                     hasSelectAll
                     selectAllLabel="Все форматы"
-                    options={MENU_FORMATS.map(format => ({value: format, label: FORMAT_LABEL[format]}))}
+                    options={MENU_FORMATS.map(format => ({
+                      value: format,
+                      label: FORMAT_LABEL[format],
+                    }))}
                     value={dishFormats(draft)}
                     onChange={values => patch({formats: values as MenuFormat[]})}
                   />

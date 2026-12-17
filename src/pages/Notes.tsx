@@ -12,7 +12,13 @@ import {Switch} from '@astryxdesign/core/Switch';
 import {Text} from '@astryxdesign/core/Text';
 import {TextArea} from '@astryxdesign/core/TextArea';
 import {TextInput} from '@astryxdesign/core/TextInput';
-import {PencilSquareIcon, PlusIcon, StarIcon, TrashIcon} from '@heroicons/react/24/outline';
+import {
+  ChevronRightIcon,
+  DocumentTextIcon,
+  PlusIcon,
+  StarIcon,
+  XMarkIcon,
+} from '@heroicons/react/24/outline';
 import {StarIcon as StarSolidIcon} from '@heroicons/react/24/solid';
 import {FormDialog} from '../components/FormDialog';
 import {PageFrame} from '../components/PageFrame';
@@ -88,11 +94,11 @@ export default function Notes() {
         >
           {ordered.map(note => (
             <Card key={note.id} padding={4}>
-              <VStack gap={2} height="fill">
+              <VStack gap={3} height="fill">
                 <HStack gap={2} vAlign="start" hAlign="between">
-                  <Text type="body" weight="semibold">
-                    {note.title}
-                  </Text>
+                  <span className="task-icon">
+                    <Icon icon={DocumentTextIcon} size="md" />
+                  </span>
                   <IconButton
                     label={note.pinned ? 'Открепить' : 'Закрепить'}
                     variant="ghost"
@@ -101,34 +107,39 @@ export default function Notes() {
                     onClick={() => saveNote({...note, pinned: !note.pinned})}
                   />
                 </HStack>
+
+                <Text type="body" weight="semibold">
+                  {note.title}
+                </Text>
+
                 {note.body ? (
                   <Text type="supporting" color="secondary">
                     <span style={{whiteSpace: 'pre-wrap'}}>{note.body}</span>
                   </Text>
                 ) : null}
-                <HStack gap={2} vAlign="center" hAlign="between" wrap="wrap">
-                  {note.eventId ? (
-                    <Badge variant="neutral" label={eventTitle(note.eventId) || 'Мероприятие'} />
-                  ) : (
-                    <span />
-                  )}
-                  <HStack gap={1}>
-                    <IconButton
-                      label="Изменить заметку"
-                      variant="ghost"
+
+                {note.eventId ? (
+                  <Badge variant="neutral" label={eventTitle(note.eventId) || 'Мероприятие'} />
+                ) : null}
+
+                <div style={{marginTop: 'auto'}}>
+                  <HStack gap={2} wrap="wrap">
+                    <Button
+                      label="Изменить"
+                      variant="secondary"
                       size="sm"
-                      icon={<Icon icon={PencilSquareIcon} size="sm" />}
+                      icon={<Icon icon={ChevronRightIcon} size="sm" />}
                       onClick={() => setDraft(note)}
                     />
-                    <IconButton
-                      label="Удалить заметку"
-                      variant="ghost"
+                    <Button
+                      label="Удалить"
+                      variant="secondary"
                       size="sm"
-                      icon={<Icon icon={TrashIcon} size="sm" />}
+                      icon={<Icon icon={XMarkIcon} size="sm" />}
                       onClick={() => setToRemove(note)}
                     />
                   </HStack>
-                </HStack>
+                </div>
               </VStack>
             </Card>
           ))}

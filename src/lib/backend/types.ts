@@ -80,6 +80,7 @@ export interface Backend {
   createUser(input: NewUserInput): Promise<void>;
   updateUser(id: string, patch: UserPatch): Promise<void>;
   deleteUser(id: string): Promise<void>;
+  setPermissions(id: string, permissions: string[]): Promise<void>;
 }
 
 export type OperationPatch = Pick<

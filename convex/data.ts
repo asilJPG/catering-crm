@@ -2,15 +2,16 @@ import {ConvexError, v} from 'convex/values';
 import {internalMutation, internalQuery, mutation, query} from './_generated/server';
 import type {MutationCtx} from './_generated/server';
 import {
+  can,
   DOC_PREFIX,
-  isPrivileged,
   nextNumber,
-  requirePrivileged,
+  requirePermission,
   requireUser,
   strip,
   todayOnServer,
   toAppUser,
 } from './lib';
+import {catalogPermissionFor} from '../src/lib/permissions';
 import {
   catalogFields,
   clientFields,
@@ -36,7 +37,20 @@ export const snapshot = query({
   args: {token: v.string()},
   handler: async (ctx, {token}) => {
     const user = await requireUser(ctx, token);
-    const privileged = isPrivileged(user);
+    // Что человеку вообще видно: по выданным правам, а не по роли целиком.
+    const seeMoney =
+      can(user, 'financeIncome') ||
+      can(user, 'financeExpense') ||
+      can(user, 'financeReport') ||
+      can(user, 'financeCategories');
+    const seeStock =
+      can(user, 'stock') ||
+      can(user, 'stockPurchase') ||
+      can(user, 'stockReceipt') ||
+      can(user, 'stockWriteoff') ||
+      can(user, 'stockJournal');
+    const seeProducts = can(user, 'catalogProducts') || seeStock;
+    const seeCost = can(user, 'costPrice');
     const [
       catalog,
       kits,
@@ -57,27 +71,25 @@ export const snapshot = query({
       ctx.db.query('orders').order('desc').collect(),
       ctx.db.query('events').order('desc').collect(),
       ctx.db.query('users').collect(),
-      // Касса и склад — только директору и администратору.
-      privileged ? ctx.db.query('finance').order('desc').collect() : [],
-      privileged ? ctx.db.query('financeCategories').collect() : [],
-      privileged ? ctx.db.query('stockDocs').order('desc').collect() : [],
+      // Касса и склад — только тем, кому выдан доступ к деньгам или складу.
+      seeMoney ? ctx.db.query('finance').order('desc').collect() : [],
+      seeMoney ? ctx.db.query('financeCategories').collect() : [],
+      seeStock ? ctx.db.query('stockDocs').order('desc').collect() : [],
       ctx.db.query('catalogTerms').collect(),
       ctx.db.query('tasks').order('desc').collect(),
       ctx.db.query('notes').order('desc').collect(),
     ]);
-    const visible =
-      user.role === 'manager'
-        ? allEvents.filter(event => event.createdBy === String(user._id))
-        : allEvents;
+    const visible = can(user, 'eventsAll')
+      ? allEvents
+      : allEvents.filter(event => event.createdBy === String(user._id));
+    // Продукты, тех. карты и себестоимость — коммерческая тайна: по отдельным правам.
+    const withProducts = seeProducts ? catalog : catalog.filter(item => item.kind !== 'product');
+    const catalogVisible = seeCost
+      ? withProducts
+      : withProducts.map(({techCard: _techCard, costPrice: _costPrice, ...item}) => item);
     return {
       db: {
-        // Продукты, тех. карты и себестоимость — коммерческая тайна: только директор и администратор.
-        catalog: (privileged
-          ? catalog
-          : catalog
-              .filter(item => item.kind !== 'product')
-              .map(({techCard: _techCard, costPrice: _costPrice, ...item}) => item)
-        ).map(strip),
+        catalog: catalogVisible.map(strip),
         kits: kits.map(strip),
         clients: clients.map(strip),
         orders: orders.map(strip),
@@ -139,7 +151,7 @@ function termName(raw: string) {
 export const addCatalogTerm = mutation({
   args: {token: v.string(), ...termKey, name: v.string()},
   handler: async (ctx, {token, type, kind, name: raw}) => {
-    requirePrivileged(await requireUser(ctx, token));
+    requirePermission(await requireUser(ctx, token), 'catalogTerms');
     if (type === 'category' && !kind) throw new ConvexError('Не указан раздел категории');
     const name = termName(raw);
     const used = await itemsUsing(ctx, type, kind, name);
@@ -155,7 +167,7 @@ export const addCatalogTerm = mutation({
 export const renameCatalogTerm = mutation({
   args: {token: v.string(), ...termKey, from: v.string(), to: v.string()},
   handler: async (ctx, {token, type, kind, from, to: rawTo}) => {
-    requirePrivileged(await requireUser(ctx, token));
+    requirePermission(await requireUser(ctx, token), 'catalogTerms');
     const to = termName(rawTo);
     if (to === from) return;
     const clash =
@@ -174,7 +186,7 @@ export const renameCatalogTerm = mutation({
 export const removeCatalogTerm = mutation({
   args: {token: v.string(), ...termKey, name: v.string()},
   handler: async (ctx, {token, type, kind, name}) => {
-    requirePrivileged(await requireUser(ctx, token));
+    requirePermission(await requireUser(ctx, token), 'catalogTerms');
     const used = await itemsUsing(ctx, type, kind, name);
     if (used.length > 0) {
       throw new ConvexError(
@@ -191,7 +203,7 @@ export const removeCatalogTerm = mutation({
 export const saveCatalogItem = mutation({
   args: {token: v.string(), row: v.object(catalogFields)},
   handler: async (ctx, {token, row}) => {
-    requirePrivileged(await requireUser(ctx, token));
+    requirePermission(await requireUser(ctx, token), catalogPermissionFor(row.kind));
     if (row.kind === 'product' && row.stock === null) {
       throw new ConvexError('Продукт хранится на складе: укажите остаток');
     }
@@ -226,7 +238,7 @@ export const saveCatalogItem = mutation({
 export const saveKit = mutation({
   args: {token: v.string(), row: v.object(kitFields)},
   handler: async (ctx, {token, row}) => {
-    requirePrivileged(await requireUser(ctx, token));
+    requirePermission(await requireUser(ctx, token), 'catalogKits');
     const existing = await ctx.db
       .query('kits')
       .withIndex('by_appId', q => q.eq('id', row.id))
@@ -247,7 +259,7 @@ export const saveClient = mutation({
       .withIndex('by_appId', q => q.eq('id', row.id))
       .unique();
     if (existing) {
-      requirePrivileged(user);
+      requirePermission(user, 'clientsEdit');
       await ctx.db.replace(existing._id, row);
     } else {
       await ctx.db.insert('clients', row);
@@ -313,7 +325,7 @@ export const saveEvent = mutation({
       .withIndex('by_appId', q => q.eq('id', row.id))
       .unique();
 
-    if (existing && !isPrivileged(user) && existing.createdBy !== me) {
+    if (existing && !can(user, 'eventsAll') && existing.createdBy !== me) {
       throw new ConvexError('Это мероприятие создал другой сотрудник');
     }
 
@@ -364,7 +376,7 @@ export const applyReturnAct = mutation({
       .withIndex('by_appId', q => q.eq('id', eventId))
       .unique();
     if (!event) throw new ConvexError('Мероприятие не найдено');
-    if (!isPrivileged(user) && event.createdBy !== String(user._id)) {
+    if (!can(user, 'eventsAll') && event.createdBy !== String(user._id)) {
       throw new ConvexError('Это мероприятие создал другой сотрудник');
     }
     if (event.returnAct) throw new ConvexError('Акт возврата по этому мероприятию уже оформлен');
@@ -446,7 +458,7 @@ export const remove = mutation({
         .withIndex('by_appId', q => q.eq('id', id))
         .unique();
       if (!event) return;
-      if (!isPrivileged(user) && event.createdBy !== String(user._id)) {
+      if (!can(user, 'eventsAll') && event.createdBy !== String(user._id)) {
         throw new ConvexError('Это мероприятие создал другой сотрудник');
       }
       // Деньги не должны терять мероприятие: сначала отмените оплаты и расходы по нему.
@@ -460,8 +472,14 @@ export const remove = mutation({
       await ctx.db.delete(event._id);
       return;
     }
-    requirePrivileged(user);
     if (collection === 'catalog') {
+      const item = await ctx.db
+        .query('catalog')
+        .withIndex('by_appId', q => q.eq('id', id))
+        .unique();
+      if (!item) return;
+      // Право зависит от вида позиции: продукты отделены от меню.
+      requirePermission(user, catalogPermissionFor(item.kind));
       // Продукт нельзя удалить, пока он есть в тех. картах: иначе у блюда пропадёт часть состава.
       const dishes = await ctx.db.query('catalog').collect();
       const users = dishes.filter(d => d.techCard?.lines.some(line => line.productId === id));
@@ -473,7 +491,13 @@ export const remove = mutation({
             .join(', ')}${users.length > 3 ? ' и др.' : ''}. Сначала уберите его оттуда`,
         );
       }
+      await ctx.db.delete(item._id);
+      return;
     }
+    requirePermission(
+      user,
+      collection === 'kits' ? 'catalogKits' : collection === 'clients' ? 'clientsEdit' : 'orders',
+    );
     const doc = await ctx.db
       .query(collection)
       .withIndex('by_appId', q => q.eq('id', id))

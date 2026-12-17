@@ -222,5 +222,9 @@ export function createConvexBackend(url: string): Backend {
     async deleteUser(id) {
       await run(client.mutation(api.auth.deleteUser, {token: token(), id}));
     },
+
+    async setPermissions(id, permissions) {
+      await run(client.mutation(api.auth.setPermissions, {token: token(), id, permissions}));
+    },
   };
 }

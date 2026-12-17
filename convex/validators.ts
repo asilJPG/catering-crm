@@ -41,7 +41,11 @@ export const assignableRole = role;
 
 const qtyLine = v.object({itemId: v.string(), qty: v.number()});
 
-export const menuFormat = v.union(v.literal('banquet'), v.literal('buffet'), v.literal('coffee_break'));
+export const menuFormat = v.union(
+  v.literal('banquet'),
+  v.literal('buffet'),
+  v.literal('coffee_break'),
+);
 
 export const catalogFields = {
   id: v.string(),
@@ -207,6 +211,34 @@ export const newFinanceV = v.object({
   method: paymentMethod,
   comment: v.string(),
 });
+
+// ── Задачи и заметки: ведут все сотрудники ──
+
+export const taskFields = {
+  id: v.string(),
+  title: v.string(),
+  done: v.boolean(),
+  /** Срок, YYYY-MM-DD; пусто — без срока. */
+  dueDate: v.string(),
+  /** Ответственный: `users._id` строкой; пусто — не назначен. */
+  assignee: v.string(),
+  /** Привязка к мероприятию (`events.id`) или null. */
+  eventId: v.union(v.string(), v.null()),
+  createdBy: v.string(),
+  createdAt: v.string(),
+};
+
+export const noteFields = {
+  id: v.string(),
+  title: v.string(),
+  body: v.string(),
+  /** Закреплённые показываются первыми. */
+  pinned: v.boolean(),
+  eventId: v.union(v.string(), v.null()),
+  createdBy: v.string(),
+  createdAt: v.string(),
+  updatedAt: v.string(),
+};
 
 export const newStockDocV = v.object({
   id: v.string(),

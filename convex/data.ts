@@ -17,8 +17,10 @@ import {
   eventFields,
   itemKind,
   kitFields,
+  noteFields,
   orderFields,
   returnActV,
+  taskFields,
 } from './validators';
 import {dishFormats, isReserving, reservationsFromEvents, shortagesFor} from '../src/lib/format';
 import {createSeed} from '../src/lib/seed';
@@ -35,20 +37,34 @@ export const snapshot = query({
   handler: async (ctx, {token}) => {
     const user = await requireUser(ctx, token);
     const privileged = isPrivileged(user);
-    const [catalog, kits, clients, orders, allEvents, users, finance, financeCategories, stockDocs, catalogTerms] =
-      await Promise.all([
-        ctx.db.query('catalog').order('desc').collect(),
-        ctx.db.query('kits').order('desc').collect(),
-        ctx.db.query('clients').order('desc').collect(),
-        ctx.db.query('orders').order('desc').collect(),
-        ctx.db.query('events').order('desc').collect(),
-        ctx.db.query('users').collect(),
-        // Касса и склад — только директору и администратору.
-        privileged ? ctx.db.query('finance').order('desc').collect() : [],
-        privileged ? ctx.db.query('financeCategories').collect() : [],
-        privileged ? ctx.db.query('stockDocs').order('desc').collect() : [],
-        ctx.db.query('catalogTerms').collect(),
-      ]);
+    const [
+      catalog,
+      kits,
+      clients,
+      orders,
+      allEvents,
+      users,
+      finance,
+      financeCategories,
+      stockDocs,
+      catalogTerms,
+      tasks,
+      notes,
+    ] = await Promise.all([
+      ctx.db.query('catalog').order('desc').collect(),
+      ctx.db.query('kits').order('desc').collect(),
+      ctx.db.query('clients').order('desc').collect(),
+      ctx.db.query('orders').order('desc').collect(),
+      ctx.db.query('events').order('desc').collect(),
+      ctx.db.query('users').collect(),
+      // Касса и склад — только директору и администратору.
+      privileged ? ctx.db.query('finance').order('desc').collect() : [],
+      privileged ? ctx.db.query('financeCategories').collect() : [],
+      privileged ? ctx.db.query('stockDocs').order('desc').collect() : [],
+      ctx.db.query('catalogTerms').collect(),
+      ctx.db.query('tasks').order('desc').collect(),
+      ctx.db.query('notes').order('desc').collect(),
+    ]);
     const visible =
       user.role === 'manager'
         ? allEvents.filter(event => event.createdBy === String(user._id))
@@ -70,6 +86,8 @@ export const snapshot = query({
         financeCategories: financeCategories.map(strip),
         stockDocs: stockDocs.map(strip),
         catalogTerms: catalogTerms.map(strip),
+        tasks: tasks.map(strip),
+        notes: notes.map(strip),
       },
       reservations: reservationsFromEvents(allEvents.map(strip) as unknown as CateringEvent[]),
       people: users.map(toAppUser),
@@ -126,7 +144,9 @@ export const addCatalogTerm = mutation({
     const name = termName(raw);
     const used = await itemsUsing(ctx, type, kind, name);
     if ((await findTerm(ctx, type, kind, name)) || used.length > 0) {
-      throw new ConvexError(type === 'unit' ? 'Такая единица уже есть' : 'Такая категория уже есть');
+      throw new ConvexError(
+        type === 'unit' ? 'Такая единица уже есть' : 'Такая категория уже есть',
+      );
     }
     await ctx.db.insert('catalogTerms', {type, ...(type === 'category' ? {kind} : {}), name});
   },
@@ -146,7 +166,8 @@ export const renameCatalogTerm = mutation({
     }
     const term = await findTerm(ctx, type, kind, from);
     if (term) await ctx.db.patch(term._id, {name: to});
-    else await ctx.db.insert('catalogTerms', {type, ...(type === 'category' ? {kind} : {}), name: to});
+    else
+      await ctx.db.insert('catalogTerms', {type, ...(type === 'category' ? {kind} : {}), name: to});
   },
 });
 
@@ -246,6 +267,37 @@ export const saveOrder = mutation({
       .unique();
     if (existing) await ctx.db.replace(existing._id, row);
     else await ctx.db.insert('orders', row);
+  },
+});
+
+// ── Задачи и заметки: ведут все сотрудники ──
+
+export const saveTask = mutation({
+  args: {token: v.string(), row: v.object(taskFields)},
+  handler: async (ctx, {token, row}) => {
+    const user = await requireUser(ctx, token);
+    const existing = await ctx.db
+      .query('tasks')
+      .withIndex('by_appId', q => q.eq('id', row.id))
+      .unique();
+    // Автора проставляет сервер при создании и не даёт переписать при правке.
+    const next = {...row, createdBy: existing ? existing.createdBy : String(user._id)};
+    if (existing) await ctx.db.replace(existing._id, next);
+    else await ctx.db.insert('tasks', next);
+  },
+});
+
+export const saveNote = mutation({
+  args: {token: v.string(), row: v.object(noteFields)},
+  handler: async (ctx, {token, row}) => {
+    const user = await requireUser(ctx, token);
+    const existing = await ctx.db
+      .query('notes')
+      .withIndex('by_appId', q => q.eq('id', row.id))
+      .unique();
+    const next = {...row, createdBy: existing ? existing.createdBy : String(user._id)};
+    if (existing) await ctx.db.replace(existing._id, next);
+    else await ctx.db.insert('notes', next);
   },
 });
 
@@ -372,11 +424,22 @@ export const remove = mutation({
       v.literal('clients'),
       v.literal('orders'),
       v.literal('events'),
+      v.literal('tasks'),
+      v.literal('notes'),
     ),
     id: v.string(),
   },
   handler: async (ctx, {token, collection, id}) => {
     const user = await requireUser(ctx, token);
+    // Задачи и заметки: удаляет любой сотрудник.
+    if (collection === 'tasks' || collection === 'notes') {
+      const doc = await ctx.db
+        .query(collection)
+        .withIndex('by_appId', q => q.eq('id', id))
+        .unique();
+      if (doc) await ctx.db.delete(doc._id);
+      return;
+    }
     if (collection === 'events') {
       const event = await ctx.db
         .query('events')
@@ -404,7 +467,10 @@ export const remove = mutation({
       const users = dishes.filter(d => d.techCard?.lines.some(line => line.productId === id));
       if (users.length > 0) {
         throw new ConvexError(
-          `Продукт есть в тех. картах: ${users.slice(0, 3).map(d => `«${d.name}»`).join(', ')}${users.length > 3 ? ' и др.' : ''}. Сначала уберите его оттуда`,
+          `Продукт есть в тех. картах: ${users
+            .slice(0, 3)
+            .map(d => `«${d.name}»`)
+            .join(', ')}${users.length > 3 ? ' и др.' : ''}. Сначала уберите его оттуда`,
         );
       }
     }
@@ -514,10 +580,13 @@ export const loadDemoCatalog = internalMutation({
 // ── Заявки с лендинга ──
 
 /** Повод из формы лендинга → формат мероприятия в CRM. Неизвестный повод считаем банкетом. */
-const LANDING_FORMAT: Record<string, 'wedding' | 'banquet' | 'corporate' | 'buffet' | 'coffee_break'> = {
-  'Свадьба': 'wedding',
+const LANDING_FORMAT: Record<
+  string,
+  'wedding' | 'banquet' | 'corporate' | 'buffet' | 'coffee_break'
+> = {
+  Свадьба: 'wedding',
   'Банкет / юбилей': 'banquet',
-  'Корпоратив': 'corporate',
+  Корпоратив: 'corporate',
   'Фуршет / презентация': 'buffet',
   'Кофе-брейк / конференция': 'coffee_break',
 };

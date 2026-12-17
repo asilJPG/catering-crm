@@ -10,14 +10,7 @@ import type {
   NewStockDoc,
   ReturnAct,
 } from '../types';
-import type {
-  Backend,
-  Collection,
-  NewUserInput,
-  OperationPatch,
-  Snapshot,
-  UserPatch,
-} from './types';
+import type {Backend, Collection, NewUserInput, OperationPatch, Snapshot, UserPatch} from './types';
 
 const TOKEN_KEY = 'luma-convex-token';
 const DEVICE_KEY = 'luma-convex-device';
@@ -70,10 +63,9 @@ export function createConvexBackend(url: string): Backend {
   const token = () => readStorage(TOKEN_KEY) ?? '';
 
   // Convex не принимает undefined в полях: убираем их, как это делает JSON.
-  const clean = <T,>(row: T): T => JSON.parse(JSON.stringify(row));
+  const clean = <T>(row: T): T => JSON.parse(JSON.stringify(row));
 
   return {
-
     async getSession() {
       const saved = token();
       if (!saved) return null;
@@ -131,6 +123,12 @@ export function createConvexBackend(url: string): Backend {
         case 'events':
           await run(client.mutation(api.data.saveEvent, args));
           break;
+        case 'tasks':
+          await run(client.mutation(api.data.saveTask, args));
+          break;
+        case 'notes':
+          await run(client.mutation(api.data.saveNote, args));
+          break;
       }
     },
 
@@ -176,7 +174,9 @@ export function createConvexBackend(url: string): Backend {
       from: string,
       to: string,
     ) {
-      await run(client.mutation(api.data.renameCatalogTerm, {token: token(), type, kind, from, to}));
+      await run(
+        client.mutation(api.data.renameCatalogTerm, {token: token(), type, kind, from, to}),
+      );
     },
 
     async removeCatalogTerm(type: CatalogTerm['type'], kind: ItemKind | undefined, name: string) {

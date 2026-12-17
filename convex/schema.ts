@@ -8,9 +8,11 @@ import {
   kitFields,
   financeCategoryFields,
   financeFields,
+  noteFields,
   orderFields,
   role,
   stockDocFields,
+  taskFields,
 } from './validators';
 
 export default defineSchema({
@@ -19,16 +21,14 @@ export default defineSchema({
   catalogTerms: defineTable(catalogTermFields).index('by_type', ['type']),
   kits: defineTable(kitFields).index('by_appId', ['id']),
   clients: defineTable(clientFields).index('by_appId', ['id']),
-  events: defineTable(eventFields)
-    .index('by_appId', ['id'])
-    .index('by_createdBy', ['createdBy']),
+  events: defineTable(eventFields).index('by_appId', ['id']).index('by_createdBy', ['createdBy']),
   orders: defineTable(orderFields).index('by_appId', ['id']),
+  tasks: defineTable(taskFields).index('by_appId', ['id']),
+  notes: defineTable(noteFields).index('by_appId', ['id']),
 
   // ── Учёт ──
   financeCategories: defineTable(financeCategoryFields).index('by_appId', ['id']),
-  finance: defineTable(financeFields)
-    .index('by_appId', ['id'])
-    .index('by_event', ['eventId']),
+  finance: defineTable(financeFields).index('by_appId', ['id']).index('by_event', ['eventId']),
   stockDocs: defineTable(stockDocFields).index('by_appId', ['id']),
   /** Счётчики номеров документов: П-, Р-, ПТ-, СП-. */
   counters: defineTable({name: v.string(), value: v.number()}).index('by_name', ['name']),

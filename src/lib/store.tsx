@@ -26,14 +26,24 @@ import type {
   NewFinanceOperation,
   NewStockDoc,
   Kit,
+  NoteItem,
   Order,
   OrderStatus,
   Reservation,
   ReturnAct,
+  TaskItem,
 } from './types';
 import type {OperationPatch, Snapshot} from './backend';
 
-const COLLECTIONS: Collection[] = ['catalog', 'kits', 'clients', 'events', 'orders'];
+const COLLECTIONS: Collection[] = [
+  'catalog',
+  'kits',
+  'clients',
+  'events',
+  'orders',
+  'tasks',
+  'notes',
+];
 
 type Store = Database & {
   /** Люди системы — чтобы показывать, кто создал мероприятие. */
@@ -52,6 +62,10 @@ type Store = Database & {
   setEventStatus: (id: string, status: EventStatus) => void;
   saveReturnAct: (eventId: string, act: ReturnAct) => void;
   saveOrder: (order: Order) => void;
+  saveTask: (task: TaskItem) => void;
+  removeTask: (id: string) => void;
+  saveNote: (note: NoteItem) => void;
+  removeNote: (id: string) => void;
   /**
    * Учёт идёт сразу через сервер (номера документов и проверки — там), без оптимистичных правок.
    * Промис отклоняется с понятным текстом ошибки, чтобы диалог мог её показать.
@@ -61,14 +75,22 @@ type Store = Database & {
   cancelOperation: (id: string) => Promise<void>;
   saveCategory: (row: Pick<FinanceCategory, 'id' | 'kind' | 'name' | 'archived'>) => Promise<void>;
   writeoffEventProducts: (eventId: string) => Promise<void>;
-  addCatalogTerm: (type: CatalogTerm['type'], kind: ItemKind | undefined, name: string) => Promise<void>;
+  addCatalogTerm: (
+    type: CatalogTerm['type'],
+    kind: ItemKind | undefined,
+    name: string,
+  ) => Promise<void>;
   renameCatalogTerm: (
     type: CatalogTerm['type'],
     kind: ItemKind | undefined,
     from: string,
     to: string,
   ) => Promise<void>;
-  removeCatalogTerm: (type: CatalogTerm['type'], kind: ItemKind | undefined, name: string) => Promise<void>;
+  removeCatalogTerm: (
+    type: CatalogTerm['type'],
+    kind: ItemKind | undefined,
+    name: string,
+  ) => Promise<void>;
   createStockDoc: (row: NewStockDoc) => Promise<void>;
   cancelStockDoc: (id: string) => Promise<void>;
   setOrderStatus: (id: string, status: OrderStatus) => void;
@@ -82,7 +104,9 @@ function upsert<T extends {id: string}>(list: T[], value: T): T[] {
     : [value, ...list];
 }
 
-type Op = {kind: 'upsert'; collection: Collection; row: {id: string}} | {kind: 'remove'; collection: Collection; id: string};
+type Op =
+  | {kind: 'upsert'; collection: Collection; row: {id: string}}
+  | {kind: 'remove'; collection: Collection; id: string};
 
 /** Что изменилось между двумя состояниями: по ссылкам на строки, без глубокого сравнения. */
 function diff(prev: Database, next: Database, skip: Collection[]): Op[] {
@@ -171,11 +195,7 @@ export function StoreProvider({children}: {children: ReactNode}) {
   // Любое изменение состояния уходит в хранилище. Менеджер каталог не пишет: по акту — отдельная функция.
   useEffect(() => {
     if (!db || !synced.current || db === synced.current) return;
-    const ops = diff(
-      synced.current,
-      db,
-      user.role === 'manager' ? ['catalog', 'kits'] : [],
-    );
+    const ops = diff(synced.current, db, user.role === 'manager' ? ['catalog', 'kits'] : []);
     synced.current = db;
     if (ops.length === 0) return;
     enqueue(async () => {
@@ -187,8 +207,7 @@ export function StoreProvider({children}: {children: ReactNode}) {
   }, [db, user.role, enqueue]);
 
   const update = useCallback(
-    (change: (prev: Database) => Database) =>
-      setDb(prev => (prev ? change(prev) : prev)),
+    (change: (prev: Database) => Database) => setDb(prev => (prev ? change(prev) : prev)),
     [],
   );
 
@@ -345,6 +364,23 @@ export function StoreProvider({children}: {children: ReactNode}) {
     [update],
   );
 
+  const saveTask = useCallback(
+    (task: TaskItem) => update(prev => ({...prev, tasks: upsert(prev.tasks, task)})),
+    [update],
+  );
+  const removeTask = useCallback(
+    (id: string) => update(prev => ({...prev, tasks: prev.tasks.filter(task => task.id !== id)})),
+    [update],
+  );
+  const saveNote = useCallback(
+    (note: NoteItem) => update(prev => ({...prev, notes: upsert(prev.notes, note)})),
+    [update],
+  );
+  const removeNote = useCallback(
+    (id: string) => update(prev => ({...prev, notes: prev.notes.filter(note => note.id !== id)})),
+    [update],
+  );
+
   const setOrderStatus = useCallback(
     (id: string, status: OrderStatus) =>
       update(prev => ({
@@ -357,9 +393,7 @@ export function StoreProvider({children}: {children: ReactNode}) {
   const store = useMemo<Store | null>(() => {
     if (!db) return null;
     const visibleEvents =
-      user.role === 'manager'
-        ? db.events.filter(event => event.createdBy === user.id)
-        : db.events;
+      user.role === 'manager' ? db.events.filter(event => event.createdBy === user.id) : db.events;
     const known = new Set(db.events.map(event => event.id));
     return {
       ...db,
@@ -382,6 +416,10 @@ export function StoreProvider({children}: {children: ReactNode}) {
       saveReturnAct,
       saveOrder,
       setOrderStatus,
+      saveTask,
+      removeTask,
+      saveNote,
+      removeNote,
       createOperation,
       updateOperation,
       cancelOperation,
@@ -421,6 +459,10 @@ export function StoreProvider({children}: {children: ReactNode}) {
     saveReturnAct,
     saveOrder,
     setOrderStatus,
+    saveTask,
+    removeTask,
+    saveNote,
+    removeNote,
   ]);
 
   if (!store) {

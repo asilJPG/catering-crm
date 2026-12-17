@@ -1,23 +1,11 @@
 import type {ComponentProps, ReactElement} from 'react';
-import {
-  Link as RouterLink,
-  Navigate,
-  Route,
-  Routes,
-  useLocation,
-} from 'react-router-dom';
+import {Link as RouterLink, Navigate, Route, Routes, useLocation} from 'react-router-dom';
 import {Theme} from '@astryxdesign/core/theme';
 import {InternationalizationProvider} from '@astryxdesign/core/i18n';
 import ruRU from '@astryxdesign/core/locales/ru-RU.generated.js';
 import {LinkProvider} from '@astryxdesign/core/Link';
 import {AppShell} from '@astryxdesign/core/AppShell';
-import {
-  SideNav,
-  SideNavHeading,
-  SideNavItem,
-  SideNavSection,
-} from '@astryxdesign/core/SideNav';
-import {NavIcon} from '@astryxdesign/core/NavIcon';
+import {SideNav, SideNavHeading, SideNavItem, SideNavSection} from '@astryxdesign/core/SideNav';
 import {Icon} from '@astryxdesign/core/Icon';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Banner} from '@astryxdesign/core/Banner';
@@ -35,7 +23,9 @@ import {
   CalendarDaysIcon,
   CalendarIcon,
   ChartBarIcon,
+  CheckCircleIcon,
   CubeIcon,
+  DocumentTextIcon,
   HomeIcon,
   InboxArrowDownIcon,
   KeyIcon,
@@ -68,6 +58,8 @@ import EventWizard from './pages/EventWizard';
 import CatalogTerms from './pages/CatalogTerms';
 import Catalog from './pages/Catalog';
 import Clients from './pages/Clients';
+import Tasks from './pages/Tasks';
+import Notes from './pages/Notes';
 import Categories from './pages/finance/Categories';
 import FinanceReport from './pages/finance/Report';
 import Operations from './pages/finance/Operations';
@@ -78,10 +70,7 @@ import StockDocs from './pages/stock/StockDocs';
 import StockJournal from './pages/stock/StockJournal';
 
 /** Astryx-ссылки передают `href`; для переходов без перезагрузки отдаём его роутеру. */
-function AppLink({
-  href,
-  ...rest
-}: Omit<ComponentProps<typeof RouterLink>, 'to'> & {href?: string}) {
+function AppLink({href, ...rest}: Omit<ComponentProps<typeof RouterLink>, 'to'> & {href?: string}) {
   if (!href || /^(https?:|mailto:|tel:)/.test(href)) {
     return <a href={href} {...rest} />;
   }
@@ -90,10 +79,11 @@ function AppLink({
 
 function Navigation() {
   const {pathname} = useLocation();
-  const {orders} = useStore();
+  const {orders, tasks} = useStore();
   const {user, can} = useCurrentUser();
   const {signOut} = useAuth();
   const newOrders = orders.filter(order => order.status === 'new').length;
+  const openTasks = tasks.filter(task => !task.done).length;
   const isAt = (path: string, exact = false) =>
     exact || path === '/' ? pathname === path : pathname.startsWith(path);
 
@@ -122,10 +112,15 @@ function Navigation() {
       header={
         <SideNavHeading
           heading="AYYOM"
-          icon={<NavIcon icon={<Icon icon={SparklesIcon} size="sm" />} />}
+          icon={
+            <span className="ayyom-logo">
+              <Icon icon={SparklesIcon} size="sm" />
+            </span>
+          }
           headingHref="/"
         />
-      }>
+      }
+    >
       <SideNavSection title="Действия" isHeaderHidden>
         <SideNavItem
           label="Новое мероприятие"
@@ -142,7 +137,9 @@ function Navigation() {
           icon={InboxArrowDownIcon}
           href="/orders"
           isSelected={isAt('/orders')}
-          endContent={newOrders > 0 ? <Badge variant="info" label={String(newOrders)} /> : undefined}
+          endContent={
+            newOrders > 0 ? <Badge variant="info" label={String(newOrders)} /> : undefined
+          }
         />
         <SideNavItem
           label={can.viewAllEvents ? 'Мероприятия' : 'Мои мероприятия'}
@@ -154,9 +151,24 @@ function Navigation() {
         {item('Клиенты', UsersIcon, '/clients')}
       </SideNavSection>
 
+      <SideNavSection title="Работа">
+        <SideNavItem
+          label="Задачи"
+          icon={CheckCircleIcon}
+          href="/tasks"
+          isSelected={isAt('/tasks')}
+          endContent={
+            openTasks > 0 ? <Badge variant="error" label={String(openTasks)} /> : undefined
+          }
+        />
+        {item('Заметки', DocumentTextIcon, '/notes')}
+      </SideNavSection>
+
       <SideNavSection title="Склад">
         {item('Остатки', ArchiveBoxIcon, '/stock', true)}
-        {can.manageStock ? item('Что закупить', ClipboardDocumentListIcon, '/stock/purchase') : null}
+        {can.manageStock
+          ? item('Что закупить', ClipboardDocumentListIcon, '/stock/purchase')
+          : null}
         {can.manageStock ? item('Приход товара', TruckIcon, '/stock/receipts') : null}
         {can.manageStock ? item('Списание', MinusCircleIcon, '/stock/writeoffs') : null}
         {can.manageStock ? item('История движения', ArrowsRightLeftIcon, '/stock/journal') : null}
@@ -182,9 +194,7 @@ function Navigation() {
       </SideNavSection>
 
       {can.manageUsers ? (
-        <SideNavSection title="Настройки">
-          {item('Сотрудники', KeyIcon, '/users')}
-        </SideNavSection>
+        <SideNavSection title="Настройки">{item('Сотрудники', KeyIcon, '/users')}</SideNavSection>
       ) : null}
     </SideNav>
   );
@@ -193,25 +203,25 @@ function Navigation() {
 function Shell() {
   const {can} = useCurrentUser();
   const {syncError, dismissSyncError} = useStore();
-  const allowed = (ok: boolean, page: ReactElement) =>
-    ok ? page : <Navigate to="/" replace />;
+  const allowed = (ok: boolean, page: ReactElement) => (ok ? page : <Navigate to="/" replace />);
 
   return (
     <Routes>
       <Route path="/events/:eventId/estimate" element={<Estimate />} />
-      <Route path="/print/finance/:docId" element={allowed(can.viewFinance, <PrintAct kind="finance" />)} />
-      <Route path="/print/stock/:docId" element={allowed(can.manageStock, <PrintAct kind="stock" />)} />
+      <Route
+        path="/print/finance/:docId"
+        element={allowed(can.viewFinance, <PrintAct kind="finance" />)}
+      />
+      <Route
+        path="/print/stock/:docId"
+        element={allowed(can.manageStock, <PrintAct kind="stock" />)}
+      />
       <Route
         path="*"
         element={
           <AppShell
             contentPadding={0}
-            sideNav={
-              // Боковое меню — во вложенной теме в тёмном режиме: бордо и золото, как на лендинге.
-              <Theme theme={ayyomTheme} mode="dark">
-                <Navigation />
-              </Theme>
-            }
+            sideNav={<Navigation />}
             banner={
               syncError ? (
                 <Banner
@@ -221,7 +231,8 @@ function Shell() {
                   onDismiss={dismissSyncError}
                 />
               ) : undefined
-            }>
+            }
+          >
             <Routes>
               <Route path="/" element={<Dashboard />} />
               <Route path="/orders" element={<Orders />} />
@@ -232,22 +243,48 @@ function Shell() {
               <Route path="/events/:eventId/edit" element={<EventWizard key="edit" />} />
               <Route path="/catalog" element={<Navigate to="/catalog/menu" replace />} />
               <Route path="/catalog/menu" element={<Catalog key="menu" section="menu" />} />
-              <Route path="/catalog/products" element={allowed(can.manageStock, <Catalog key="products" section="products" />)} />
+              <Route
+                path="/catalog/products"
+                element={allowed(can.manageStock, <Catalog key="products" section="products" />)}
+              />
               <Route path="/catalog/rental" element={<Catalog key="rental" section="rental" />} />
-              <Route path="/catalog/services" element={<Catalog key="services" section="services" />} />
+              <Route
+                path="/catalog/services"
+                element={<Catalog key="services" section="services" />}
+              />
               <Route path="/catalog/kits" element={<Catalog key="kits" section="kits" />} />
-              <Route path="/catalog/categories" element={<CatalogTerms key="category" type="category" />} />
+              <Route
+                path="/catalog/categories"
+                element={<CatalogTerms key="category" type="category" />}
+              />
               <Route path="/catalog/units" element={<CatalogTerms key="unit" type="unit" />} />
               <Route path="/stock" element={<StockBalance />} />
               <Route path="/stock/purchase" element={allowed(can.manageStock, <Purchase />)} />
-              <Route path="/stock/receipts" element={allowed(can.manageStock, <StockDocs key="receipt" kind="receipt" />)} />
-              <Route path="/stock/writeoffs" element={allowed(can.manageStock, <StockDocs key="writeoff" kind="writeoff" />)} />
+              <Route
+                path="/stock/receipts"
+                element={allowed(can.manageStock, <StockDocs key="receipt" kind="receipt" />)}
+              />
+              <Route
+                path="/stock/writeoffs"
+                element={allowed(can.manageStock, <StockDocs key="writeoff" kind="writeoff" />)}
+              />
               <Route path="/stock/journal" element={allowed(can.manageStock, <StockJournal />)} />
-              <Route path="/finance/income" element={allowed(can.viewFinance, <Operations key="income" kind="income" />)} />
-              <Route path="/finance/expenses" element={allowed(can.viewFinance, <Operations key="expense" kind="expense" />)} />
+              <Route
+                path="/finance/income"
+                element={allowed(can.viewFinance, <Operations key="income" kind="income" />)}
+              />
+              <Route
+                path="/finance/expenses"
+                element={allowed(can.viewFinance, <Operations key="expense" kind="expense" />)}
+              />
               <Route path="/finance/report" element={allowed(can.viewFinance, <FinanceReport />)} />
-              <Route path="/finance/categories" element={allowed(can.viewFinance, <Categories />)} />
+              <Route
+                path="/finance/categories"
+                element={allowed(can.viewFinance, <Categories />)}
+              />
               <Route path="/clients" element={<Clients />} />
+              <Route path="/tasks" element={<Tasks />} />
+              <Route path="/notes" element={<Notes />} />
               <Route path="/users" element={allowed(can.manageUsers, <Users />)} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

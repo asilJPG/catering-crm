@@ -12,7 +12,7 @@ import type {
   Role,
 } from '../types';
 
-export type Collection = 'catalog' | 'kits' | 'clients' | 'events' | 'orders';
+export type Collection = 'catalog' | 'kits' | 'clients' | 'events' | 'orders' | 'tasks' | 'notes';
 
 export type NewUserInput = {
   name: string;
@@ -57,14 +57,22 @@ export interface Backend {
   cancelOperation(id: string): Promise<void>;
   saveCategory(row: Pick<FinanceCategory, 'id' | 'kind' | 'name' | 'archived'>): Promise<void>;
   writeoffEventProducts(eventId: string): Promise<void>;
-  addCatalogTerm(type: CatalogTerm['type'], kind: ItemKind | undefined, name: string): Promise<void>;
+  addCatalogTerm(
+    type: CatalogTerm['type'],
+    kind: ItemKind | undefined,
+    name: string,
+  ): Promise<void>;
   renameCatalogTerm(
     type: CatalogTerm['type'],
     kind: ItemKind | undefined,
     from: string,
     to: string,
   ): Promise<void>;
-  removeCatalogTerm(type: CatalogTerm['type'], kind: ItemKind | undefined, name: string): Promise<void>;
+  removeCatalogTerm(
+    type: CatalogTerm['type'],
+    kind: ItemKind | undefined,
+    name: string,
+  ): Promise<void>;
   createStockDoc(row: NewStockDoc): Promise<void>;
   cancelStockDoc(id: string): Promise<void>;
 

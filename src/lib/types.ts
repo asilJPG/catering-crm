@@ -90,20 +90,9 @@ export type Client = {
   email: string;
 };
 
-export type EventStatus =
-  | 'draft'
-  | 'confirmed'
-  | 'in_progress'
-  | 'done'
-  | 'cancelled';
+export type EventStatus = 'draft' | 'confirmed' | 'in_progress' | 'done' | 'cancelled';
 
-export type EventFormat =
-  | 'banquet'
-  | 'buffet'
-  | 'coffee_break'
-  | 'wedding'
-  | 'corporate'
-  | 'bbq';
+export type EventFormat = 'banquet' | 'buffet' | 'coffee_break' | 'wedding' | 'corporate' | 'bbq';
 
 export type EventLine = {itemId: string; qty: number};
 
@@ -170,12 +159,41 @@ export type Order = {
   createdAt: string;
 };
 
+/** Задача сотрудника: что сделать, к какому сроку и по какому мероприятию. */
+export type TaskItem = {
+  id: string;
+  title: string;
+  done: boolean;
+  /** Срок, YYYY-MM-DD; пусто — без срока. */
+  dueDate: string;
+  /** Ответственный (id сотрудника) или пусто. */
+  assignee: string;
+  /** Привязка к мероприятию или null. */
+  eventId: string | null;
+  createdBy: string;
+  createdAt: string;
+};
+
+/** Заметка: заголовок и текст, можно закрепить и привязать к мероприятию. */
+export type NoteItem = {
+  id: string;
+  title: string;
+  body: string;
+  pinned: boolean;
+  eventId: string | null;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type Database = {
   catalog: CatalogItem[];
   kits: Kit[];
   clients: Client[];
   events: CateringEvent[];
   orders: Order[];
+  tasks: TaskItem[];
+  notes: NoteItem[];
   /** Касса и склад. Менеджер их не получает: для него эти списки пустые. */
   finance: FinanceOperation[];
   financeCategories: FinanceCategory[];
@@ -250,7 +268,15 @@ export type StockDoc = {
 /** Что заполняет пользователь при создании операции; номер, статус и автора ставит сервер. */
 export type NewFinanceOperation = Pick<
   FinanceOperation,
-  'id' | 'kind' | 'date' | 'amount' | 'categoryId' | 'eventId' | 'counterparty' | 'method' | 'comment'
+  | 'id'
+  | 'kind'
+  | 'date'
+  | 'amount'
+  | 'categoryId'
+  | 'eventId'
+  | 'counterparty'
+  | 'method'
+  | 'comment'
 >;
 
 export type NewStockDoc = Pick<

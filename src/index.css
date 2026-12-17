@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap&subset=cyrillic');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap&subset=cyrillic');
 @import '@astryxdesign/core/reset.css';
 @import '@astryxdesign/core/astryx.css';
 @import '@astryxdesign/theme-neutral/theme.css';
@@ -55,19 +55,41 @@ body,
   }
 }
 
-/* Боковое меню AYYOM: SideNav лежит во вложенной тёмной теме, но фон слота рисует AppShell снаружи.
-   Красим само меню токеном фона — внутри тёмной темы он бордово-чёрный. */
+/* Боковое меню (референс SnowUI): белая поверхность, пункты — скруглённые плитки,
+   активный пункт подсвечен светло-серым. */
 .ayyom-sidenav {
   height: 100%;
-  background: var(--color-background-body);
-  color-scheme: dark;
+  background: var(--color-background-surface);
+  border-right: 1px solid var(--color-border);
+}
+.ayyom-sidenav a,
+.ayyom-sidenav button {
+  border-radius: 12px;
+}
+.ayyom-sidenav a[aria-current='page'] {
+  background: var(--color-background-muted);
+  font-weight: 600;
 }
 
-/* Экран входа: бордово-чёрный фон во всю высоту (тёмная тема задаёт токены, фон красим сами). */
+/* Логотип AYYOM: чёрный круг с белой иконкой, как в референсе. */
+.ayyom-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--color-background-inverted);
+  color: var(--color-background-surface);
+}
+
+/* Экран входа: светлый фон с мягким серо-голубым свечением. */
 .ayyom-login {
   height: 100%;
-  background: var(--color-background-body);
-  color-scheme: dark;
+  background:
+    radial-gradient(900px 500px at 85% -10%, rgba(99, 102, 241, 0.1), transparent 60%),
+    radial-gradient(700px 480px at -5% 105%, rgba(148, 163, 184, 0.14), transparent 60%),
+    var(--color-background-body);
 }
 
 /* Каталог: папки слева, список позиций справа; на узком экране друг под другом. */

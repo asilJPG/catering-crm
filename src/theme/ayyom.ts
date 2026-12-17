@@ -2,44 +2,45 @@ import {defineTheme} from '@astryxdesign/core/theme';
 import {neutralTheme} from '@astryxdesign/theme-neutral';
 
 /**
- * Фирменная тема AYYOM — по лендингу cateringlanding: бордово-чёрный, золото и крем,
- * заголовки Playfair Display, интерфейс Jost (оба с кириллицей, подключены в index.css).
- * Пары [светлая, тёмная]: в светлой работает основная область, в тёмной — боковое меню.
+ * Тема AYYOM в светлом нейтральном стиле (референс SnowUI): белые поверхности, светло-серые
+ * подложки, графитовый акцент, тонкие границы. Шрифт Inter (с кириллицей, подключён в index.css).
+ * Семантические цвета статусов берём из нейтральной темы: серый / синий / жёлтый / зелёный / красный.
+ * Пары [светлая, тёмная]; интерфейс работает в светлой.
  */
-const BURGUNDY_BLACK = '#14050A';
-const BURGUNDY = '#2A0D17';
-const GOLD = '#C9A46A';
-const CREAM = '#FBF6EC';
+const INK = '#1C1D22';
 
 export const ayyomTheme = defineTheme({
   name: 'ayyom',
   extends: neutralTheme,
   typography: {
     scale: {base: 14, ratio: 1.2},
-    body: {family: 'Jost', fallbacks: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'},
-    heading: {family: 'Playfair Display', fallbacks: 'Georgia, "Times New Roman", serif'},
+    body: {family: 'Inter', fallbacks: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'},
+    heading: {
+      family: 'Inter',
+      fallbacks: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    },
   },
   tokens: {
-    '--color-background-body': [CREAM, BURGUNDY_BLACK],
-    '--color-background-surface': ['#FFFFFF', '#1D0810'],
-    '--color-background-card': ['#FFFFFF', '#1D0810'],
-    '--color-background-muted': ['#F4ECDD', BURGUNDY],
-    '--color-background-popover': ['#FFFFFF', '#241019'],
-    '--color-background-inverted': [BURGUNDY, GOLD],
+    '--color-background-body': ['#FFFFFF', '#141518'],
+    '--color-background-surface': ['#FFFFFF', '#1C1D22'],
+    '--color-background-card': ['#FFFFFF', '#1C1D22'],
+    '--color-background-muted': ['#F4F5F7', '#26272E'],
+    '--color-background-popover': ['#FFFFFF', '#23242A'],
+    '--color-background-inverted': [INK, '#F2F3F5'],
 
-    '--color-text-primary': [BURGUNDY, '#F3E7D3'],
-    '--color-text-secondary': ['#7B625A', '#BFA98E'],
-    '--color-icon-primary': [BURGUNDY, '#F3E7D3'],
-    '--color-icon-secondary': ['#7B625A', '#BFA98E'],
+    '--color-text-primary': [INK, '#F2F3F5'],
+    '--color-text-secondary': ['#8A8F98', '#A2A7B0'],
+    '--color-icon-primary': [INK, '#F2F3F5'],
+    '--color-icon-secondary': ['#8A8F98', '#A2A7B0'],
 
-    '--color-border': ['#E8DCC6', '#3B1C27'],
-    '--color-border-emphasized': ['#D3BE98', '#5C3542'],
+    '--color-border': ['#ECEDF1', '#30323A'],
+    '--color-border-emphasized': ['#D9DBE1', '#474954'],
 
-    // Золото — для действий и выделения. На кремовом фоне текст делаем темнее ради контраста.
-    '--color-accent': [GOLD, GOLD],
-    '--color-on-accent': [BURGUNDY_BLACK, BURGUNDY_BLACK],
-    '--color-accent-muted': ['#F3E6CC', '#3A2617'],
-    '--color-text-accent': ['#8A6A2F', '#DDBD84'],
-    '--color-icon-accent': ['#8A6A2F', '#DDBD84'],
+    // Акцент — графитовый: первичные кнопки, фокус, выделение. Статусы остаются семантическими.
+    '--color-accent': [INK, '#F2F3F5'],
+    '--color-on-accent': ['#FFFFFF', '#1C1D22'],
+    '--color-accent-muted': ['#EDEEF1', '#2A2B32'],
+    '--color-text-accent': [INK, '#F2F3F5'],
+    '--color-icon-accent': [INK, '#F2F3F5'],
   },
 });

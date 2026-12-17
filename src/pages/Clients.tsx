@@ -4,7 +4,13 @@ import {Card} from '@astryxdesign/core/Card';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {Icon} from '@astryxdesign/core/Icon';
 import {IconButton} from '@astryxdesign/core/IconButton';
-import {Table, pixel, proportional} from '@astryxdesign/core/Table';
+import {
+  Table,
+  pixel,
+  proportional,
+  useTableSortable,
+  useTableSortableState,
+} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
@@ -69,19 +75,27 @@ export default function Clients() {
   const [draft, setDraft] = useState<Client | null>(null);
 
   const statsFor = (clientId: string) => {
-    const own = events.filter(
-      event => event.clientId === clientId && event.status !== 'cancelled',
-    );
+    const own = events.filter(event => event.clientId === clientId && event.status !== 'cancelled');
     return {
       count: own.length,
       total: own.reduce((sum, event) => sum + eventTotals(event, catalog).total, 0),
     };
   };
 
+  const {sortedData, sortConfig} = useTableSortableState<Client>({
+    data: clients,
+    comparators: {
+      events: (a, b) => statsFor(a.id).count - statsFor(b.id).count,
+      total: (a, b) => statsFor(a.id).total - statsFor(b.id).total,
+    },
+  });
+  const sortPlugin = useTableSortable<Client>(sortConfig);
+
   const columns: TableColumn<Client>[] = [
     {
       key: 'name',
       header: 'Клиент',
+      sortable: true,
       width: proportional(2, {minWidth: 180}),
       renderCell: client => (
         <Text type="body" weight="medium">
@@ -92,46 +106,52 @@ export default function Clients() {
     {
       key: 'company',
       header: 'Компания',
+      sortable: true,
       width: proportional(2, {minWidth: 160}),
       renderCell: client => client.company || '—',
     },
-    {key: 'phone', header: 'Телефон', width: pixel(190)},
+    {key: 'phone', header: 'Телефон', sortable: true, width: pixel(190)},
     {
       key: 'email',
       header: 'Email',
+      sortable: true,
       width: proportional(2, {minWidth: 180}),
       renderCell: client => client.email || '—',
     },
     {
       key: 'events',
       header: 'Мероприятий',
-      width: pixel(120),
+      sortable: true,
+      width: pixel(145),
       align: 'end',
       renderCell: client => statsFor(client.id).count,
     },
     {
       key: 'total',
       header: 'На сумму',
-      width: pixel(140),
+      sortable: true,
+      width: pixel(162),
       align: 'end',
       renderCell: client => money(statsFor(client.id).total),
     },
     ...(can.editClients
-      ? [{
-      key: 'actions',
-      header: '',
-      width: pixel(60),
-      align: 'end',
-      renderCell: client => (
-        <IconButton
-          label="Изменить клиента"
-          variant="ghost"
-          size="sm"
-          icon={<Icon icon={PencilSquareIcon} size="sm" />}
-          onClick={() => setDraft(client)}
-        />
-      ),
-    } satisfies TableColumn<Client>]
+      ? [
+          {
+            key: 'actions',
+            header: '',
+            width: pixel(60),
+            align: 'end',
+            renderCell: client => (
+              <IconButton
+                label="Изменить клиента"
+                variant="ghost"
+                size="sm"
+                icon={<Icon icon={PencilSquareIcon} size="sm" />}
+                onClick={() => setDraft(client)}
+              />
+            ),
+          } satisfies TableColumn<Client>,
+        ]
       : []),
   ];
 
@@ -152,10 +172,17 @@ export default function Clients() {
           icon={<Icon icon={PlusIcon} size="sm" />}
           onClick={() => setDraft(emptyClient())}
         />
-      }>
+      }
+    >
       <Card padding={0}>
         {clients.length > 0 ? (
-          <Table data={clients} columns={columns} idKey="id" hasHover />
+          <Table
+            data={sortedData}
+            columns={columns}
+            plugins={{sort: sortPlugin}}
+            idKey="id"
+            hasHover
+          />
         ) : (
           <EmptyState
             title="Клиентов пока нет"
@@ -169,7 +196,8 @@ export default function Clients() {
         title={draft?.id ? 'Клиент' : 'Новый клиент'}
         isSubmitDisabled={!draft || !draft.name.trim() || !draft.phone.trim()}
         onClose={() => setDraft(null)}
-        onSubmit={submit}>
+        onSubmit={submit}
+      >
         {draft ? <ClientFields value={draft} onChange={setDraft} /> : null}
       </FormDialog>
     </PageFrame>

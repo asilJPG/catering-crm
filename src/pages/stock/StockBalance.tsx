@@ -6,7 +6,13 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {MoreMenu} from '@astryxdesign/core/MoreMenu';
 import {Selector} from '@astryxdesign/core/Selector';
-import {Table, pixel, proportional} from '@astryxdesign/core/Table';
+import {
+  Table,
+  pixel,
+  proportional,
+  useTableSortable,
+  useTableSortableState,
+} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
@@ -31,7 +37,9 @@ export default function StockBalance() {
   const today = todayISO();
 
   const items = catalog.filter(item => item.stock !== null);
-  const categories = [...new Set(items.map(item => item.category))].sort((a, b) => a.localeCompare(b, 'ru'));
+  const categories = [...new Set(items.map(item => item.category))].sort((a, b) =>
+    a.localeCompare(b, 'ru'),
+  );
   const needle = query.trim().toLowerCase();
   const rows: Row[] = items
     .filter(item => category === ALL || item.category === category)
@@ -40,12 +48,26 @@ export default function StockBalance() {
       const reserved = reservedOnDay(reservations, item.id, today);
       return {...item, reserved, free: (item.stock ?? 0) - reserved};
     })
-    .sort((a, b) => a.category.localeCompare(b.category, 'ru') || a.name.localeCompare(b.name, 'ru'));
+    .sort(
+      (a, b) => a.category.localeCompare(b.category, 'ru') || a.name.localeCompare(b.name, 'ru'),
+    );
+
+  const {sortedData, sortConfig} = useTableSortableState<Row>({
+    data: rows,
+    comparators: {
+      price: (a, b) => a.price - b.price,
+      stock: (a, b) => (a.stock ?? 0) - (b.stock ?? 0),
+      reserved: (a, b) => a.reserved - b.reserved,
+      free: (a, b) => a.free - b.free,
+    },
+  });
+  const sortPlugin = useTableSortable<Row>(sortConfig);
 
   const columns: TableColumn<Row>[] = [
     {
       key: 'name',
       header: 'Позиция',
+      sortable: true,
       width: proportional(3, {minWidth: 220}),
       renderCell: row => (
         <VStack gap={0.5}>
@@ -58,17 +80,27 @@ export default function StockBalance() {
         </VStack>
       ),
     },
-    {key: 'price', header: 'Аренда', width: pixel(130), align: 'end', renderCell: row => money(row.price)},
-    {key: 'stock', header: 'Всего', width: pixel(90), align: 'end'},
-    {key: 'reserved', header: 'Занято сегодня', width: pixel(140), align: 'end'},
+    {
+      key: 'price',
+      header: 'Аренда',
+      sortable: true,
+      width: pixel(150),
+      align: 'end',
+      renderCell: row => money(row.price),
+    },
+    {key: 'stock', header: 'Всего', sortable: true, width: pixel(110), align: 'end'},
+    {key: 'reserved', header: 'Занято сегодня', sortable: true, width: pixel(165), align: 'end'},
     {
       key: 'free',
       header: 'Свободно',
-      width: pixel(110),
+      sortable: true,
+      width: pixel(132),
       align: 'end',
       renderCell: row => (
         <Badge
-          variant={row.free <= 0 ? 'error' : row.free < (row.stock ?? 0) * 0.2 ? 'warning' : 'neutral'}
+          variant={
+            row.free <= 0 ? 'error' : row.free < (row.stock ?? 0) * 0.2 ? 'warning' : 'neutral'
+          }
           label={String(row.free)}
         />
       ),
@@ -85,7 +117,10 @@ export default function StockBalance() {
                 size="sm"
                 label="Движение по позиции"
                 items={[
-                  {label: 'Приход товара', onClick: () => setDialog({kind: 'receipt', itemId: row.id})},
+                  {
+                    label: 'Приход товара',
+                    onClick: () => setDialog({kind: 'receipt', itemId: row.id}),
+                  },
                   {label: 'Списание', onClick: () => setDialog({kind: 'writeoff', itemId: row.id})},
                 ]}
               />
@@ -116,7 +151,8 @@ export default function StockBalance() {
             />
           </HStack>
         ) : undefined
-      }>
+      }
+    >
       <HStack gap={3} wrap="wrap">
         <TextInput
           label="Поиск"
@@ -139,7 +175,13 @@ export default function StockBalance() {
         />
       </HStack>
       <Card padding={0}>
-        <Table data={rows} columns={columns} idKey="id" hasHover />
+        <Table
+          data={sortedData}
+          columns={columns}
+          plugins={{sort: sortPlugin}}
+          idKey="id"
+          hasHover
+        />
       </Card>
       {dialog ? (
         <StockDocDialog kind={dialog.kind} itemId={dialog.itemId} onClose={() => setDialog(null)} />

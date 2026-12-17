@@ -7,7 +7,13 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Link} from '@astryxdesign/core/Link';
 import {Selector} from '@astryxdesign/core/Selector';
-import {Table, pixel, proportional} from '@astryxdesign/core/Table';
+import {
+  Table,
+  pixel,
+  proportional,
+  useTableSortable,
+  useTableSortableState,
+} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
@@ -32,8 +38,7 @@ export default function Events() {
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
 
-  const clientName = (id: string) =>
-    clients.find(client => client.id === id)?.name ?? '—';
+  const clientName = (id: string) => clients.find(client => client.id === id)?.name ?? '—';
 
   const needle = query.trim().toLowerCase();
   const visible = events
@@ -47,10 +52,23 @@ export default function Events() {
     )
     .sort((a, b) => a.date.localeCompare(b.date));
 
+  const {sortedData, sortConfig} = useTableSortableState<CateringEvent>({
+    data: visible,
+    comparators: {
+      clientId: (a, b) => clientName(a.clientId).localeCompare(clientName(b.clientId), 'ru'),
+      guests: (a, b) => a.guests - b.guests,
+      total: (a, b) => eventTotals(a, catalog).total - eventTotals(b, catalog).total,
+      status: (a, b) =>
+        EVENT_STATUS[a.status].label.localeCompare(EVENT_STATUS[b.status].label, 'ru'),
+    },
+  });
+  const sortPlugin = useTableSortable<CateringEvent>(sortConfig);
+
   const columns: TableColumn<CateringEvent>[] = [
     {
       key: 'title',
       header: 'Мероприятие',
+      sortable: true,
       width: proportional(3, {minWidth: 260}),
       renderCell: event => (
         <VStack gap={0.5}>
@@ -64,6 +82,7 @@ export default function Events() {
     {
       key: 'date',
       header: 'Дата',
+      sortable: true,
       width: pixel(170),
       renderCell: event => (
         <VStack gap={0.5}>
@@ -80,6 +99,7 @@ export default function Events() {
     {
       key: 'clientId',
       header: 'Клиент',
+      sortable: true,
       width: proportional(2, {minWidth: 160}),
       renderCell: event => clientName(event.clientId),
     },
@@ -88,13 +108,13 @@ export default function Events() {
           {
             key: 'createdBy',
             header: 'Менеджер',
+            sortable: true,
             width: pixel(150),
-            renderCell: event =>
-              people.find(person => person.id === event.createdBy)?.name ?? '—',
+            renderCell: event => people.find(person => person.id === event.createdBy)?.name ?? '—',
           } satisfies TableColumn<CateringEvent>,
         ]
       : []),
-    {key: 'guests', header: 'Гости', width: pixel(80), align: 'end'},
+    {key: 'guests', header: 'Гости', sortable: true, width: pixel(104), align: 'end'},
     {
       key: 'menu',
       header: 'Меню',
@@ -119,6 +139,7 @@ export default function Events() {
     {
       key: 'total',
       header: 'Сумма',
+      sortable: true,
       width: pixel(140),
       align: 'end',
       renderCell: event => money(eventTotals(event, catalog).total),
@@ -126,12 +147,10 @@ export default function Events() {
     {
       key: 'status',
       header: 'Статус',
+      sortable: true,
       width: pixel(150),
       renderCell: event => (
-        <Badge
-          variant={EVENT_STATUS[event.status].tone}
-          label={EVENT_STATUS[event.status].label}
-        />
+        <Badge variant={EVENT_STATUS[event.status].tone} label={EVENT_STATUS[event.status].label} />
       ),
     },
   ];
@@ -151,7 +170,8 @@ export default function Events() {
           href="/events/new"
           icon={<Icon icon={PlusIcon} size="sm" />}
         />
-      }>
+      }
+    >
       <HStack gap={3} vAlign="end" wrap="wrap">
         <TextInput
           label="Поиск"
@@ -168,10 +188,7 @@ export default function Events() {
           label="Статус"
           isLabelHidden
           width={200}
-          options={[
-            {value: 'all', label: 'Все статусы'},
-            ...EVENT_STATUS_OPTIONS,
-          ]}
+          options={[{value: 'all', label: 'Все статусы'}, ...EVENT_STATUS_OPTIONS]}
           value={status}
           onChange={setStatus}
         />
@@ -179,18 +196,18 @@ export default function Events() {
 
       <Card padding={0}>
         {visible.length > 0 ? (
-          <Table data={visible} columns={columns} idKey="id" hasHover />
+          <Table
+            data={sortedData}
+            columns={columns}
+            plugins={{sort: sortPlugin}}
+            idKey="id"
+            hasHover
+          />
         ) : (
           <EmptyState
             title="Ничего не найдено"
             description="Измените фильтры или создайте новое мероприятие."
-            actions={
-              <Button
-                label="Новое мероприятие"
-                variant="secondary"
-                href="/events/new"
-              />
-            }
+            actions={<Button label="Новое мероприятие" variant="secondary" href="/events/new" />}
           />
         )}
       </Card>

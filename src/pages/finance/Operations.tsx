@@ -11,7 +11,13 @@ import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Link} from '@astryxdesign/core/Link';
 import {MoreMenu} from '@astryxdesign/core/MoreMenu';
 import {Selector} from '@astryxdesign/core/Selector';
-import {Table, pixel, proportional} from '@astryxdesign/core/Table';
+import {
+  Table,
+  pixel,
+  proportional,
+  useTableSortable,
+  useTableSortableState,
+} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {Heading, Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
@@ -73,10 +79,26 @@ export default function Operations({kind}: {kind: MoneyKind}) {
   const title = kind === 'income' ? 'Доходы' : 'Расходы';
   const noun = kind === 'income' ? 'доход' : 'расход';
 
+  const {sortedData, sortConfig} = useTableSortableState<FinanceOperation>({
+    data: rows,
+    comparators: {
+      categoryId: (a, b) =>
+        (categoryName.get(a.categoryId) ?? '').localeCompare(
+          categoryName.get(b.categoryId) ?? '',
+          'ru',
+        ),
+      method: (a, b) =>
+        PAYMENT_METHOD_LABEL[a.method].localeCompare(PAYMENT_METHOD_LABEL[b.method], 'ru'),
+      amount: (a, b) => a.amount - b.amount,
+    },
+  });
+  const sortPlugin = useTableSortable<FinanceOperation>(sortConfig);
+
   const columns: TableColumn<FinanceOperation>[] = [
     {
       key: 'number',
       header: '№',
+      sortable: true,
       width: pixel(90),
       renderCell: op => (
         <Text type="body" weight="medium" hasStrikethrough={op.status === 'cancelled'}>
@@ -84,10 +106,17 @@ export default function Operations({kind}: {kind: MoneyKind}) {
         </Text>
       ),
     },
-    {key: 'date', header: 'Дата', width: pixel(110), renderCell: op => formatDateShort(op.date)},
+    {
+      key: 'date',
+      header: 'Дата',
+      sortable: true,
+      width: pixel(132),
+      renderCell: op => formatDateShort(op.date),
+    },
     {
       key: 'categoryId',
       header: 'Категория',
+      sortable: true,
       width: proportional(2, {minWidth: 160}),
       renderCell: op => categoryName.get(op.categoryId) ?? '—',
     },
@@ -99,7 +128,9 @@ export default function Operations({kind}: {kind: MoneyKind}) {
         <VStack gap={0.5}>
           <Text type="body">{op.counterparty || '—'}</Text>
           {op.eventId ? (
-            <Link href={`/events/${op.eventId}`}>{eventTitle.get(op.eventId) ?? 'Мероприятие удалено'}</Link>
+            <Link href={`/events/${op.eventId}`}>
+              {eventTitle.get(op.eventId) ?? 'Мероприятие удалено'}
+            </Link>
           ) : null}
           {op.comment ? (
             <Text type="supporting" color="secondary" maxLines={1}>
@@ -112,16 +143,23 @@ export default function Operations({kind}: {kind: MoneyKind}) {
     {
       key: 'method',
       header: 'Способ',
+      sortable: true,
       width: pixel(120),
       renderCell: op => PAYMENT_METHOD_LABEL[op.method],
     },
     {
       key: 'amount',
       header: 'Сумма',
+      sortable: true,
       width: pixel(150),
       align: 'end',
       renderCell: op => (
-        <Text type="body" weight="semibold" hasTabularNumbers hasStrikethrough={op.status === 'cancelled'}>
+        <Text
+          type="body"
+          weight="semibold"
+          hasTabularNumbers
+          hasStrikethrough={op.status === 'cancelled'}
+        >
           {money(op.amount)}
         </Text>
       ),
@@ -182,7 +220,8 @@ export default function Operations({kind}: {kind: MoneyKind}) {
           icon={<Icon icon={PlusIcon} size="sm" />}
           onClick={() => setEditing('new')}
         />
-      }>
+      }
+    >
       <HStack gap={3} wrap="wrap" vAlign="end">
         <Selector
           label="Период"
@@ -242,7 +281,14 @@ export default function Operations({kind}: {kind: MoneyKind}) {
 
       <Card padding={0}>
         {rows.length > 0 ? (
-          <Table data={rows} columns={columns} idKey="id" hasHover verticalAlign="top" />
+          <Table
+            data={sortedData}
+            columns={columns}
+            plugins={{sort: sortPlugin}}
+            idKey="id"
+            hasHover
+            verticalAlign="top"
+          />
         ) : (
           <EmptyState
             title={`За этот период ${kind === 'income' ? 'доходов' : 'расходов'} нет`}

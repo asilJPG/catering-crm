@@ -110,18 +110,6 @@ body,
 }
 
 /* Каталог: папки слева, список позиций справа; на узком экране друг под другом. */
-.catalog-layout {
-  display: grid;
-  grid-template-columns: 264px minmax(0, 1fr);
-  gap: 16px;
-  align-items: start;
-}
-@media (max-width: 900px) {
-  .catalog-layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-
 /* Страница прав доступа: карточки-тумблеры разделов */
 .perm-grid {
   display: grid;

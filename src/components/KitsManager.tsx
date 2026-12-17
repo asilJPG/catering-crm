@@ -10,7 +10,13 @@ import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {NumberInput} from '@astryxdesign/core/NumberInput';
 import {Selector} from '@astryxdesign/core/Selector';
 import {StackItem} from '@astryxdesign/core/Stack';
-import {Table, pixel, proportional} from '@astryxdesign/core/Table';
+import {
+  Table,
+  pixel,
+  proportional,
+  useTableSortable,
+  useTableSortableState,
+} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import {TextArea} from '@astryxdesign/core/TextArea';
@@ -24,9 +30,7 @@ import type {Kit} from '../lib/types';
 import {FormDialog} from './FormDialog';
 
 export function kitContents(kit: Kit, names: Map<string, string>): string {
-  return kit.items
-    .map(entry => `${names.get(entry.itemId) ?? '—'} × ${entry.qty}`)
-    .join(', ');
+  return kit.items.map(entry => `${names.get(entry.itemId) ?? '—'} × ${entry.qty}`).join(', ');
 }
 
 export function KitsManager({canEdit}: {canEdit: boolean}) {
@@ -37,14 +41,20 @@ export function KitsManager({canEdit}: {canEdit: boolean}) {
   const stockItems = catalog.filter(item => item.stock !== null);
   const names = new Map(catalog.map(item => [item.id, item.name]));
   const options = stockItems
-    .sort((a, b) => a.category.localeCompare(b.category, 'ru') || a.name.localeCompare(b.name, 'ru'))
+    .sort(
+      (a, b) => a.category.localeCompare(b.category, 'ru') || a.name.localeCompare(b.name, 'ru'),
+    )
     .map(item => ({value: item.id, label: item.name, description: item.category}));
 
   const startNew = () =>
-    setDraft({id: '', name: '', description: '', items: [{itemId: stockItems[0]?.id ?? '', qty: 1}]});
+    setDraft({
+      id: '',
+      name: '',
+      description: '',
+      items: [{itemId: stockItems[0]?.id ?? '', qty: 1}],
+    });
 
-  const patch = (changes: Partial<Kit>) =>
-    setDraft(prev => (prev ? {...prev, ...changes} : prev));
+  const patch = (changes: Partial<Kit>) => setDraft(prev => (prev ? {...prev, ...changes} : prev));
 
   const setItem = (index: number, changes: Partial<Kit['items'][number]>) =>
     setDraft(prev =>
@@ -68,6 +78,12 @@ export function KitsManager({canEdit}: {canEdit: boolean}) {
     setDraft(null);
   };
 
+  const {sortedData, sortConfig} = useTableSortableState<Kit>({
+    data: kits,
+    comparators: {items: (a, b) => a.items.length - b.items.length},
+  });
+  const sortPlugin = useTableSortable<Kit>(sortConfig);
+
   const columns: TableColumn<Kit>[] = [
     {
       key: 'image',
@@ -83,6 +99,7 @@ export function KitsManager({canEdit}: {canEdit: boolean}) {
     {
       key: 'name',
       header: 'Комплект',
+      sortable: true,
       width: proportional(2, {minWidth: 200}),
       renderCell: kit => (
         <VStack gap={0.5}>
@@ -100,12 +117,14 @@ export function KitsManager({canEdit}: {canEdit: boolean}) {
     {
       key: 'items',
       header: 'Состав',
+      sortable: true,
       width: proportional(3, {minWidth: 260}),
       renderCell: kit => kitContents(kit, names),
     },
     {
       key: 'price',
       header: 'Стоимость',
+      sortable: true,
       width: pixel(140),
       align: 'end',
       renderCell: kit => money(kitPrice(kit, catalog)),
@@ -158,7 +177,13 @@ export function KitsManager({canEdit}: {canEdit: boolean}) {
 
       <Card padding={0}>
         {kits.length > 0 ? (
-          <Table data={kits} columns={columns} idKey="id" hasHover />
+          <Table
+            data={sortedData}
+            columns={columns}
+            plugins={{sort: sortPlugin}}
+            idKey="id"
+            hasHover
+          />
         ) : (
           <EmptyState
             title="Комплектов пока нет"
@@ -173,7 +198,8 @@ export function KitsManager({canEdit}: {canEdit: boolean}) {
         title={draft?.id ? 'Комплект' : 'Новый комплект'}
         isSubmitDisabled={!isValid}
         onClose={() => setDraft(null)}
-        onSubmit={submit}>
+        onSubmit={submit}
+      >
         {draft ? (
           <>
             <TextInput
@@ -247,9 +273,7 @@ export function KitsManager({canEdit}: {canEdit: boolean}) {
                     variant="ghost"
                     icon={<Icon icon={TrashIcon} size="sm" />}
                     isDisabled={draft.items.length === 1}
-                    onClick={() =>
-                      patch({items: draft.items.filter((_, i) => i !== index)})
-                    }
+                    onClick={() => patch({items: draft.items.filter((_, i) => i !== index)})}
                   />
                 </HStack>
               ))}

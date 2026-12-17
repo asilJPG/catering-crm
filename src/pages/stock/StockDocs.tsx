@@ -9,7 +9,13 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {VStack} from '@astryxdesign/core/Layout';
 import {Link} from '@astryxdesign/core/Link';
 import {MoreMenu} from '@astryxdesign/core/MoreMenu';
-import {Table, pixel, proportional} from '@astryxdesign/core/Table';
+import {
+  Table,
+  pixel,
+  proportional,
+  useTableSortable,
+  useTableSortableState,
+} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import {PlusIcon} from '@heroicons/react/24/outline';
@@ -34,10 +40,20 @@ export default function StockDocs({kind}: {kind: StockDocKind}) {
     .sort((a, b) => b.date.localeCompare(a.date) || b.number.localeCompare(a.number));
   const isReceipt = kind === 'receipt';
 
+  const {sortedData, sortConfig} = useTableSortableState<StockDoc>({
+    data: rows,
+    comparators: {
+      lines: (a, b) => a.lines.length - b.lines.length,
+      total: (a, b) => stockDocTotal(a) - stockDocTotal(b),
+    },
+  });
+  const sortPlugin = useTableSortable<StockDoc>(sortConfig);
+
   const columns: TableColumn<StockDoc>[] = [
     {
       key: 'number',
       header: '№',
+      sortable: true,
       width: pixel(100),
       renderCell: doc => (
         <Text type="body" weight="medium" hasStrikethrough={doc.status === 'cancelled'}>
@@ -45,10 +61,17 @@ export default function StockDocs({kind}: {kind: StockDocKind}) {
         </Text>
       ),
     },
-    {key: 'date', header: 'Дата', width: pixel(110), renderCell: doc => formatDateShort(doc.date)},
+    {
+      key: 'date',
+      header: 'Дата',
+      sortable: true,
+      width: pixel(132),
+      renderCell: doc => formatDateShort(doc.date),
+    },
     {
       key: 'lines',
       header: 'Позиции',
+      sortable: true,
       width: proportional(3, {minWidth: 240}),
       renderCell: doc => (
         <VStack gap={0.5}>
@@ -73,7 +96,9 @@ export default function StockDocs({kind}: {kind: StockDocKind}) {
         <VStack gap={0.5}>
           <Text type="body">{(isReceipt ? doc.counterparty : doc.reason) || '—'}</Text>
           {doc.eventId ? (
-            <Link href={`/events/${doc.eventId}`}>{eventTitle.get(doc.eventId) ?? 'Мероприятие'}</Link>
+            <Link href={`/events/${doc.eventId}`}>
+              {eventTitle.get(doc.eventId) ?? 'Мероприятие'}
+            </Link>
           ) : null}
           {doc.comment ? (
             <Text type="supporting" color="secondary" maxLines={2}>
@@ -88,6 +113,7 @@ export default function StockDocs({kind}: {kind: StockDocKind}) {
           {
             key: 'total',
             header: 'Сумма закупки',
+            sortable: true,
             width: pixel(150),
             align: 'end',
             renderCell: doc => (stockDocTotal(doc) > 0 ? money(stockDocTotal(doc)) : '—'),
@@ -98,7 +124,8 @@ export default function StockDocs({kind}: {kind: StockDocKind}) {
       key: 'status',
       header: '',
       width: pixel(110),
-      renderCell: doc => (doc.status === 'cancelled' ? <Badge variant="neutral" label="Отменён" /> : null),
+      renderCell: doc =>
+        doc.status === 'cancelled' ? <Badge variant="neutral" label="Отменён" /> : null,
     },
     {
       key: 'actions',
@@ -111,7 +138,9 @@ export default function StockDocs({kind}: {kind: StockDocKind}) {
           label="Действия с документом"
           items={[
             {label: 'Печать акта', onClick: () => navigate(`/print/stock/${doc.id}`)},
-            ...(doc.status === 'posted' ? [{label: 'Отменить', onClick: () => setToCancel(doc)}] : []),
+            ...(doc.status === 'posted'
+              ? [{label: 'Отменить', onClick: () => setToCancel(doc)}]
+              : []),
           ]}
         />
       ),
@@ -133,10 +162,18 @@ export default function StockDocs({kind}: {kind: StockDocKind}) {
           icon={<Icon icon={PlusIcon} size="sm" />}
           onClick={() => setIsCreating(true)}
         />
-      }>
+      }
+    >
       <Card padding={0}>
         {rows.length > 0 ? (
-          <Table data={rows} columns={columns} idKey="id" hasHover verticalAlign="top" />
+          <Table
+            data={sortedData}
+            columns={columns}
+            plugins={{sort: sortPlugin}}
+            idKey="id"
+            hasHover
+            verticalAlign="top"
+          />
         ) : (
           <EmptyState
             title={isReceipt ? 'Прихода товара пока не было' : 'Списаний пока не было'}

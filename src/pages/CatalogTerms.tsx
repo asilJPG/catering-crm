@@ -8,7 +8,13 @@ import {Grid} from '@astryxdesign/core/Grid';
 import {Icon} from '@astryxdesign/core/Icon';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {MoreMenu} from '@astryxdesign/core/MoreMenu';
-import {Table, pixel, proportional} from '@astryxdesign/core/Table';
+import {
+  Table,
+  pixel,
+  proportional,
+  useTableSortable,
+  useTableSortableState,
+} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {Heading, Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
@@ -52,9 +58,16 @@ export default function CatalogTerms({type}: {type: CatalogTerm['type']}) {
     }
   };
 
+  const {sortConfig, applySort} = useTableSortableState<Row>({
+    data: [],
+    comparators: {count: (a, b) => a.count - b.count},
+  });
+  const sortPlugin = useTableSortable<Row>(sortConfig);
+
   const columnsFor = (kind?: ItemKind): TableColumn<Row>[] => [
     {
       key: 'name',
+      sortable: true,
       header: type === 'unit' ? 'Единица' : 'Папка',
       width: proportional(3, {minWidth: 160}),
       renderCell: row => (
@@ -63,7 +76,7 @@ export default function CatalogTerms({type}: {type: CatalogTerm['type']}) {
         </Text>
       ),
     },
-    {key: 'count', header: 'Позиций', width: pixel(100), align: 'end'},
+    {key: 'count', header: 'Позиций', sortable: true, width: pixel(125), align: 'end'},
     ...(can.has('catalogTerms')
       ? [
           {
@@ -107,7 +120,13 @@ export default function CatalogTerms({type}: {type: CatalogTerm['type']}) {
             ) : null}
           </HStack>
           {rows.length > 0 ? (
-            <Table data={rows} columns={columnsFor(kind)} idKey="name" density="compact" />
+            <Table
+              data={applySort(rows)}
+              columns={columnsFor(kind)}
+              plugins={{sort: sortPlugin}}
+              idKey="name"
+              density="compact"
+            />
           ) : (
             <EmptyState isCompact title="Пока пусто" description="Добавьте первое значение." />
           )}
@@ -124,7 +143,8 @@ export default function CatalogTerms({type}: {type: CatalogTerm['type']}) {
         isUnit
           ? 'Из этого списка выбирается единица в карточке позиции: порция, шт., чел. и другие.'
           : 'Папки, в которые раскладываются позиции. В карточке позиции папка выбирается из списка; на сайте папки блюд становятся разделами.'
-      }>
+      }
+    >
       {error ? <Banner status="error" title={error} /> : null}
       {isUnit ? (
         section('Все единицы')
@@ -134,19 +154,13 @@ export default function CatalogTerms({type}: {type: CatalogTerm['type']}) {
         </Grid>
       )}
       <Text type="supporting" color="secondary">
-        Переименование меняет значение у всех позиций. Удалить можно только то, чем не пользуется
-        ни одна позиция.
+        Переименование меняет значение у всех позиций. Удалить можно только то, чем не пользуется ни
+        одна позиция.
       </Text>
 
       <FormDialog
         isOpen={draft !== null}
-        title={
-          draft?.from === null
-            ? isUnit
-              ? 'Новая единица'
-              : 'Новая папка'
-            : 'Переименовать'
-        }
+        title={draft?.from === null ? (isUnit ? 'Новая единица' : 'Новая папка') : 'Переименовать'}
         isSubmitDisabled={!draft || !draft.name.trim()}
         onClose={() => setDraft(null)}
         onSubmit={() => {
@@ -158,7 +172,8 @@ export default function CatalogTerms({type}: {type: CatalogTerm['type']}) {
               ? addCatalogTerm(current.type, current.kind, current.name)
               : renameCatalogTerm(current.type, current.kind, current.from, current.name),
           );
-        }}>
+        }}
+      >
         {draft ? (
           <TextInput
             label="Название"

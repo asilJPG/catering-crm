@@ -3,7 +3,13 @@ import {Banner} from '@astryxdesign/core/Banner';
 import {Card} from '@astryxdesign/core/Card';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {VStack} from '@astryxdesign/core/Layout';
-import {Table, pixel, proportional} from '@astryxdesign/core/Table';
+import {
+  Table,
+  pixel,
+  proportional,
+  useTableSortable,
+  useTableSortableState,
+} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import {PageFrame} from '../../components/PageFrame';
@@ -76,14 +82,46 @@ export default function Purchase() {
     })
     .sort((a, b) => b.toBuy - a.toBuy || a.name.localeCompare(b.name, 'ru'));
 
+  const {sortedData, sortConfig} = useTableSortableState<Row>({
+    data: rows,
+    comparators: {
+      events: (a, b) => a.events - b.events,
+      need: (a, b) => a.need - b.need,
+      have: (a, b) => a.have - b.have,
+      toBuy: (a, b) => a.toBuy - b.toBuy,
+      cost: (a, b) => a.cost - b.cost,
+    },
+  });
+  const sortPlugin = useTableSortable<Row>(sortConfig);
+
   const columns: TableColumn<Row>[] = [
-    {key: 'name', header: 'Продукт', width: proportional(3, {minWidth: 180})},
-    {key: 'events', header: 'Мероприятий', width: pixel(120), align: 'end'},
-    {key: 'need', header: 'Нужно всего', width: pixel(140), align: 'end', renderCell: r => `${r.need} ${r.unit}`},
-    {key: 'have', header: 'На складе', width: pixel(130), align: 'end', renderCell: r => `${r.have} ${r.unit}`},
+    {
+      key: 'name',
+      header: 'Продукт',
+      sortable: true,
+      width: proportional(3, {minWidth: 180}),
+    },
+    {key: 'events', header: 'Мероприятий', sortable: true, width: pixel(145), align: 'end'},
+    {
+      key: 'need',
+      header: 'Нужно всего',
+      sortable: true,
+      width: pixel(162),
+      align: 'end',
+      renderCell: r => `${r.need} ${r.unit}`,
+    },
+    {
+      key: 'have',
+      header: 'На складе',
+      sortable: true,
+      width: pixel(152),
+      align: 'end',
+      renderCell: r => `${r.have} ${r.unit}`,
+    },
     {
       key: 'toBuy',
       header: 'Докупить',
+      sortable: true,
       width: pixel(150),
       align: 'end',
       renderCell: r =>
@@ -96,6 +134,7 @@ export default function Purchase() {
     {
       key: 'cost',
       header: 'Примерно на',
+      sortable: true,
       width: pixel(150),
       align: 'end',
       renderCell: r => (r.cost > 0 ? money(Math.round(r.cost)) : '—'),
@@ -106,7 +145,8 @@ export default function Purchase() {
   return (
     <PageFrame
       title="Что закупить"
-      subtitle="Продукты под предстоящие подтверждённые мероприятия по технологическим картам блюд">
+      subtitle="Продукты под предстоящие подтверждённые мероприятия по технологическим картам блюд"
+    >
       {withoutCard.size > 0 ? (
         <Banner
           status="warning"
@@ -116,7 +156,13 @@ export default function Purchase() {
       ) : null}
       <Card padding={0}>
         {rows.length > 0 ? (
-          <Table data={rows} columns={columns} idKey="id" hasHover />
+          <Table
+            data={sortedData}
+            columns={columns}
+            plugins={{sort: sortPlugin}}
+            idKey="id"
+            hasHover
+          />
         ) : (
           <EmptyState
             title="Закупать нечего"

@@ -8,7 +8,13 @@ import {Grid} from '@astryxdesign/core/Grid';
 import {Icon} from '@astryxdesign/core/Icon';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {MoreMenu} from '@astryxdesign/core/MoreMenu';
-import {Table, pixel, proportional} from '@astryxdesign/core/Table';
+import {
+  Table,
+  pixel,
+  proportional,
+  useTableSortable,
+  useTableSortableState,
+} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {Heading, Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
@@ -35,7 +41,9 @@ export default function Categories() {
         const ops = posted(finance).filter(op => op.categoryId === category.id);
         return {...category, count: ops.length, total: ops.reduce((s, op) => s + op.amount, 0)};
       })
-      .sort((a, b) => Number(a.archived) - Number(b.archived) || a.name.localeCompare(b.name, 'ru'));
+      .sort(
+        (a, b) => Number(a.archived) - Number(b.archived) || a.name.localeCompare(b.name, 'ru'),
+      );
 
   const toggleArchive = async (row: Row) => {
     setError(null);
@@ -46,10 +54,17 @@ export default function Categories() {
     }
   };
 
+  const {sortConfig, applySort} = useTableSortableState<Row>({
+    data: [],
+    comparators: {count: (a, b) => a.count - b.count, total: (a, b) => a.total - b.total},
+  });
+  const sortPlugin = useTableSortable<Row>(sortConfig);
+
   const columns: TableColumn<Row>[] = [
     {
       key: 'name',
       header: 'Категория',
+      sortable: true,
       width: proportional(3, {minWidth: 180}),
       renderCell: row => (
         <HStack gap={2} vAlign="center">
@@ -61,10 +76,11 @@ export default function Categories() {
         </HStack>
       ),
     },
-    {key: 'count', header: 'Операций', width: pixel(100), align: 'end'},
+    {key: 'count', header: 'Операций', sortable: true, width: pixel(125), align: 'end'},
     {
       key: 'total',
       header: 'Сумма за всё время',
+      sortable: true,
       width: pixel(170),
       align: 'end',
       renderCell: row => money(row.total),
@@ -81,11 +97,23 @@ export default function Categories() {
           items={[
             {
               label: 'Переименовать',
-              onClick: () => setDraft({id: row.id, kind: row.kind, name: row.name, archived: row.archived, isNew: false}),
+              onClick: () =>
+                setDraft({
+                  id: row.id,
+                  kind: row.kind,
+                  name: row.name,
+                  archived: row.archived,
+                  isNew: false,
+                }),
             },
             ...(row.system
               ? []
-              : [{label: row.archived ? 'Вернуть из архива' : 'Убрать в архив', onClick: () => toggleArchive(row)}]),
+              : [
+                  {
+                    label: row.archived ? 'Вернуть из архива' : 'Убрать в архив',
+                    onClick: () => toggleArchive(row),
+                  },
+                ]),
           ]}
         />
       ),
@@ -98,17 +126,27 @@ export default function Categories() {
       <Card>
         <VStack gap={3}>
           <HStack hAlign="between" vAlign="center">
-            <Heading level={3}>{kind === 'income' ? 'Категории доходов' : 'Категории расходов'}</Heading>
+            <Heading level={3}>
+              {kind === 'income' ? 'Категории доходов' : 'Категории расходов'}
+            </Heading>
             <Button
               label="Новая категория"
               variant="secondary"
               size="sm"
               icon={<Icon icon={PlusIcon} size="sm" />}
-              onClick={() => setDraft({id: newId('cat'), kind, name: '', archived: false, isNew: true})}
+              onClick={() =>
+                setDraft({id: newId('cat'), kind, name: '', archived: false, isNew: true})
+              }
             />
           </HStack>
           {rows.length > 0 ? (
-            <Table data={rows} columns={columns} idKey="id" density="compact" />
+            <Table
+              data={applySort(rows)}
+              columns={columns}
+              plugins={{sort: sortPlugin}}
+              idKey="id"
+              density="compact"
+            />
           ) : (
             <EmptyState isCompact title="Категорий нет" description="Добавьте первую категорию." />
           )}
@@ -120,15 +158,16 @@ export default function Categories() {
   return (
     <PageFrame
       title="Категории доходов и расходов"
-      subtitle="По категориям группируются доходы и расходы и считается прибыль. Категории с операциями не удаляются, а уходят в архив.">
+      subtitle="По категориям группируются доходы и расходы и считается прибыль. Категории с операциями не удаляются, а уходят в архив."
+    >
       {error ? <Banner status="error" title={error} /> : null}
       <Grid columns={{minWidth: 420, repeat: 'fit'}} gap={4}>
         {section('expense')}
         {section('income')}
       </Grid>
       <Text type="supporting" color="secondary">
-        Системные категории нужны автоматике: «Оплата мероприятия» — для оплат из карточки мероприятия,
-        «Закупка для склада» — для расходов, которые создаёт приход товара.
+        Системные категории нужны автоматике: «Оплата мероприятия» — для оплат из карточки
+        мероприятия, «Закупка для склада» — для расходов, которые создаёт приход товара.
       </Text>
 
       <FormDialog
@@ -140,19 +179,27 @@ export default function Categories() {
           if (!draft) return;
           setError(null);
           try {
-            await saveCategory({id: draft.id, kind: draft.kind, name: draft.name, archived: draft.archived});
+            await saveCategory({
+              id: draft.id,
+              kind: draft.kind,
+              name: draft.name,
+              archived: draft.archived,
+            });
             setDraft(null);
           } catch (e) {
             setError(e instanceof Error ? e.message : 'Не удалось сохранить');
             setDraft(null);
           }
-        }}>
+        }}
+      >
         {draft ? (
           <TextInput
             label="Название"
             isRequired
             hasAutoFocus
-            placeholder={draft.kind === 'income' ? 'Например: Аренда посуды' : 'Например: Химчистка текстиля'}
+            placeholder={
+              draft.kind === 'income' ? 'Например: Аренда посуды' : 'Например: Химчистка текстиля'
+            }
             value={draft.name}
             onChange={name => setDraft({...draft, name})}
           />

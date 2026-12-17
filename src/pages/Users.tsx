@@ -10,7 +10,13 @@ import {HStack} from '@astryxdesign/core/Layout';
 import {MoreMenu} from '@astryxdesign/core/MoreMenu';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Switch} from '@astryxdesign/core/Switch';
-import {Table, pixel, proportional} from '@astryxdesign/core/Table';
+import {
+  Table,
+  pixel,
+  proportional,
+  useTableSortable,
+  useTableSortableState,
+} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
@@ -54,7 +60,11 @@ export default function Users() {
   const [isBusy, setIsBusy] = useState(false);
 
   const reload = useCallback(
-    () => backend.listPeople().then(setPeople).catch(e => setError(e.message)),
+    () =>
+      backend
+        .listPeople()
+        .then(setPeople)
+        .catch(e => setError(e.message)),
     [],
   );
   useEffect(() => {
@@ -66,15 +76,12 @@ export default function Users() {
 
   const isNew = draft?.id === null;
   const canSubmit =
-    !!draft &&
-    draft.name.trim().length > 0 &&
-    (isNew ? draft.password.length > 0 : true);
+    !!draft && draft.name.trim().length > 0 && (isNew ? draft.password.length > 0 : true);
 
   const submit = async () => {
     if (!draft || isBusy) return;
     setFormError(null);
-    const passwordProblem =
-      draft.password || isNew ? validatePassword(draft.password) : null;
+    const passwordProblem = draft.password || isNew ? validatePassword(draft.password) : null;
     if (passwordProblem) {
       setFormError(passwordProblem);
       return;
@@ -115,10 +122,20 @@ export default function Users() {
     setToRemove(null);
   };
 
+  const {sortedData, sortConfig} = useTableSortableState<AppUser>({
+    data: people,
+    comparators: {
+      role: (a, b) => ROLE_LABEL[a.role].localeCompare(ROLE_LABEL[b.role], 'ru'),
+      active: (a, b) => Number(a.active) - Number(b.active),
+    },
+  });
+  const sortPlugin = useTableSortable<AppUser>(sortConfig);
+
   const columns: TableColumn<AppUser>[] = [
     {
       key: 'name',
       header: 'Сотрудник',
+      sortable: true,
       width: proportional(2, {minWidth: 180}),
       renderCell: person => (
         <Text type="body" weight="medium">
@@ -130,10 +147,13 @@ export default function Users() {
     {
       key: 'role',
       header: 'Роль',
+      sortable: true,
       width: pixel(150),
       renderCell: person => (
         <Badge
-          variant={person.role === 'admin' ? 'purple' : person.role === 'director' ? 'blue' : 'neutral'}
+          variant={
+            person.role === 'admin' ? 'purple' : person.role === 'director' ? 'blue' : 'neutral'
+          }
           label={ROLE_LABEL[person.role]}
         />
       ),
@@ -141,6 +161,7 @@ export default function Users() {
     {
       key: 'active',
       header: 'Доступ',
+      sortable: true,
       width: pixel(130),
       renderCell: person => (
         <Badge
@@ -188,11 +209,18 @@ export default function Users() {
             setDraft({...emptyDraft(), password: generatePassword()});
           }}
         />
-      }>
+      }
+    >
       {error ? <Banner status="error" title={error} /> : null}
       <Card padding={0}>
         {people.length > 0 ? (
-          <Table data={people} columns={columns} idKey="id" hasHover />
+          <Table
+            data={sortedData}
+            columns={columns}
+            plugins={{sort: sortPlugin}}
+            idKey="id"
+            hasHover
+          />
         ) : (
           <EmptyState title="Сотрудников нет" description="Добавьте первого сотрудника." />
         )}
@@ -209,16 +237,12 @@ export default function Users() {
         submitLabel={isNew ? 'Создать' : 'Сохранить'}
         isSubmitDisabled={!canSubmit || isBusy}
         onClose={() => setDraft(null)}
-        onSubmit={submit}>
+        onSubmit={submit}
+      >
         {draft ? (
           <>
             {formError ? <Banner status="error" title={formError} /> : null}
-            <TextInput
-              label="Имя"
-              isRequired
-              value={draft.name}
-              onChange={name => patch({name})}
-            />
+            <TextInput label="Имя" isRequired value={draft.name} onChange={name => patch({name})} />
             <Selector
               label="Роль"
               options={ASSIGNABLE_ROLES.map(value => ({value, label: ROLE_LABEL[value]}))}

@@ -13,7 +13,13 @@ import {MoreMenu} from '@astryxdesign/core/MoreMenu';
 import {NumberInput} from '@astryxdesign/core/NumberInput';
 import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
 import {Selector} from '@astryxdesign/core/Selector';
-import {Table, pixel, proportional} from '@astryxdesign/core/Table';
+import {
+  Table,
+  pixel,
+  proportional,
+  useTableSortable,
+  useTableSortableState,
+} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import {TextArea} from '@astryxdesign/core/TextArea';
@@ -108,10 +114,22 @@ export default function Orders() {
     navigate(`/events/new?order=${order.id}`);
   };
 
+  const {sortedData, sortConfig} = useTableSortableState<Order>({
+    data: visible,
+    comparators: {
+      format: (a, b) => FORMAT_LABEL[a.format].localeCompare(FORMAT_LABEL[b.format], 'ru'),
+      budget: (a, b) => (a.budget ?? 0) - (b.budget ?? 0),
+      status: (a, b) =>
+        ORDER_STATUS[a.status].label.localeCompare(ORDER_STATUS[b.status].label, 'ru'),
+    },
+  });
+  const sortPlugin = useTableSortable<Order>(sortConfig);
+
   const columns: TableColumn<Order>[] = [
     {
       key: 'contactName',
       header: 'Контакт',
+      sortable: true,
       width: proportional(2, {minWidth: 160}),
       renderCell: order => (
         <VStack gap={0.5}>
@@ -127,6 +145,7 @@ export default function Orders() {
     {
       key: 'format',
       header: 'Запрос',
+      sortable: true,
       width: proportional(3, {minWidth: 200}),
       renderCell: order => (
         <VStack gap={0.5}>
@@ -144,25 +163,25 @@ export default function Orders() {
     {
       key: 'date',
       header: 'Дата',
-      width: pixel(120),
+      sortable: true,
+      width: pixel(140),
       renderCell: order => formatDateShort(order.date),
     },
     {
       key: 'budget',
       header: 'Бюджет',
-      width: pixel(120),
+      sortable: true,
+      width: pixel(142),
       align: 'end',
       renderCell: order => (order.budget ? money(order.budget) : '—'),
     },
     {
       key: 'status',
       header: 'Статус',
+      sortable: true,
       width: pixel(180),
       renderCell: order => (
-        <Badge
-          variant={ORDER_STATUS[order.status].tone}
-          label={ORDER_STATUS[order.status].label}
-        />
+        <Badge variant={ORDER_STATUS[order.status].tone} label={ORDER_STATUS[order.status].label} />
       ),
     },
     {
@@ -215,12 +234,10 @@ export default function Orders() {
           icon={<Icon icon={PlusIcon} size="sm" />}
           onClick={() => setDraft(emptyDraft())}
         />
-      }>
+      }
+    >
       <HStack>
-        <SegmentedControl
-          label="Фильтр заявок"
-          value={filter}
-          onChange={setFilter}>
+        <SegmentedControl label="Фильтр заявок" value={filter} onChange={setFilter}>
           <SegmentedControlItem value="active" label="Активные" />
           <SegmentedControlItem value="closed" label="Закрытые" />
           <SegmentedControlItem value="all" label="Все" />
@@ -230,8 +247,9 @@ export default function Orders() {
       <Card padding={0}>
         {visible.length > 0 ? (
           <Table
-            data={visible}
+            data={sortedData}
             columns={columns}
+            plugins={{sort: sortPlugin}}
             idKey="id"
             hasHover
             verticalAlign="top"
@@ -256,11 +274,10 @@ export default function Orders() {
         title="Новая заявка"
         subtitle="Запишите, что хочет клиент — детали уточните позже"
         submitLabel="Добавить заявку"
-        isSubmitDisabled={
-          !draft || !draft.contactName.trim() || !draft.phone.trim()
-        }
+        isSubmitDisabled={!draft || !draft.contactName.trim() || !draft.phone.trim()}
         onClose={() => setDraft(null)}
-        onSubmit={submit}>
+        onSubmit={submit}
+      >
         {draft ? (
           <>
             <TextInput

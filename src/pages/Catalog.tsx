@@ -1,6 +1,7 @@
 import {useState} from 'react';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {Badge} from '@astryxdesign/core/Badge';
+import {Banner} from '@astryxdesign/core/Banner';
 import {MultiSelector} from '@astryxdesign/core/MultiSelector';
 import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
@@ -30,7 +31,6 @@ import {
   PlusIcon,
   TrashIcon,
 } from '@heroicons/react/24/outline';
-import {FolderPanel} from '../components/FolderPanel';
 import {TechCardEditor} from '../components/TechCardEditor';
 import {TermSelect} from '../components/TermSelect';
 import {FormDialog} from '../components/FormDialog';
@@ -96,7 +96,8 @@ const SECTIONS: Record<CatalogSection, {title: string; subtitle: string; kinds: 
 
 export default function Catalog({section}: {section: CatalogSection}) {
   const config = SECTIONS[section];
-  const {catalog, catalogTerms, reservations, saveCatalogItem, removeCatalogItem} = useStore();
+  const {catalog, catalogTerms, reservations, saveCatalogItem, removeCatalogItem, addCatalogTerm} =
+    useStore();
   const today = todayISO();
   const {can} = useCurrentUser();
   const [tab, setTab] = useState<ItemKind | 'kits'>(config.kinds[0] ?? 'kits');
@@ -107,6 +108,9 @@ export default function Catalog({section}: {section: CatalogSection}) {
 
   const [cardTab, setCardTab] = useState<'main' | 'techcard' | 'method'>('main');
   const [category, setCategory] = useState(ALL_CATEGORIES);
+  // Создание папки прямо со страницы: иначе её можно завести только в «Папках каталога».
+  const [newFolder, setNewFolder] = useState<string | null>(null);
+  const [folderError, setFolderError] = useState<string | null>(null);
   // Папки: записи справочника (в том числе пустые) и всё, что уже есть у позиций; с числом позиций.
   const categories = termNames(catalog, catalogTerms, 'category', kind);
   const categoryCounts = new Map(
@@ -393,53 +397,97 @@ export default function Catalog({section}: {section: CatalogSection}) {
       {tab === 'kits' ? <KitsManager canEdit={canEdit} /> : null}
 
       {tab !== 'kits' ? (
-        <div className="catalog-layout">
-          <FolderPanel
-            kind={kind}
-            folders={categories.map(name => ({name, count: categoryCounts.get(name) ?? 0}))}
-            total={kindTotal}
-            active={activeCategory}
-            onSelect={setCategory}
-            canEdit={canEdit}
-          />
-          <VStack gap={3}>
-            <HStack>
-              <TextInput
-                label="Поиск по каталогу"
-                isLabelHidden
-                type="search"
-                width={320}
-                placeholder="Название или папка"
-                startIcon={MagnifyingGlassIcon}
-                hasClear
-                value={query}
-                onChange={setQuery}
+        <VStack gap={3}>
+          <HStack gap={2} vAlign="end">
+            <Selector
+              label="Папка"
+              isLabelHidden
+              width={260}
+              options={[
+                {value: ALL_CATEGORIES, label: `Все папки · ${kindTotal}`},
+                ...categories.map(name => ({
+                  value: name,
+                  label: `${name} · ${categoryCounts.get(name) ?? 0}`,
+                })),
+              ]}
+              value={activeCategory}
+              onChange={value => setCategory(String(value))}
+            />
+            <TextInput
+              label="Поиск по каталогу"
+              isLabelHidden
+              type="search"
+              width={320}
+              placeholder="Название или папка"
+              startIcon={MagnifyingGlassIcon}
+              hasClear
+              value={query}
+              onChange={setQuery}
+            />
+            {canEdit ? (
+              <Button
+                label="Новая папка"
+                variant="secondary"
+                icon={<Icon icon={PlusIcon} size="sm" />}
+                onClick={() => {
+                  setFolderError(null);
+                  setNewFolder('');
+                }}
               />
-            </HStack>
-            <Card padding={0}>
-              {visible.length > 0 ? (
-                <Table
-                  data={sortedData}
-                  columns={columns.filter(column => canEdit || column.key !== 'actions')}
-                  plugins={{sort: sortPlugin}}
-                  idKey="id"
-                  hasHover
-                />
-              ) : (
-                <EmptyState
-                  title="Позиций нет"
-                  description="Добавьте позицию, чтобы её можно было выбрать в мероприятии."
-                  actions={
-                    canEdit ? (
-                      <Button label="Добавить позицию" variant="secondary" onClick={startNew} />
-                    ) : undefined
-                  }
-                />
-              )}
-            </Card>
-          </VStack>
-        </div>
+            ) : null}
+          </HStack>
+          <Card padding={0}>
+            {visible.length > 0 ? (
+              <Table
+                data={sortedData}
+                columns={columns.filter(column => canEdit || column.key !== 'actions')}
+                plugins={{sort: sortPlugin}}
+                idKey="id"
+                hasHover
+              />
+            ) : (
+              <EmptyState
+                title="Позиций нет"
+                description="Добавьте позицию, чтобы её можно было выбрать в мероприятии."
+                actions={
+                  canEdit ? (
+                    <Button label="Добавить позицию" variant="secondary" onClick={startNew} />
+                  ) : undefined
+                }
+              />
+            )}
+          </Card>
+        </VStack>
       ) : null}
+
+      <FormDialog
+        isOpen={newFolder !== null}
+        title="Новая папка"
+        subtitle="Папка появится в списке, как только в неё попадёт позиция"
+        submitLabel="Создать"
+        isSubmitDisabled={!newFolder?.trim()}
+        onClose={() => setNewFolder(null)}
+        onSubmit={async () => {
+          const name = (newFolder ?? '').trim().replace(/\s+/g, ' ');
+          if (!name) return;
+          setFolderError(null);
+          try {
+            if (!categories.includes(name)) await addCatalogTerm('category', kind, name);
+            setCategory(name);
+            setNewFolder(null);
+          } catch (e) {
+            setFolderError(e instanceof Error ? e.message : 'Не удалось создать папку');
+          }
+        }}
+      >
+        {folderError ? <Banner status="error" title={folderError} /> : null}
+        <TextInput
+          label="Название папки"
+          hasAutoFocus
+          value={newFolder ?? ''}
+          onChange={value => setNewFolder(value)}
+        />
+      </FormDialog>
 
       <FormDialog
         isOpen={draft !== null}

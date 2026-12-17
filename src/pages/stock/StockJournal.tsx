@@ -4,11 +4,23 @@ import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {HStack} from '@astryxdesign/core/Layout';
 import {Link} from '@astryxdesign/core/Link';
 import {Selector} from '@astryxdesign/core/Selector';
-import {Table, pixel, proportional} from '@astryxdesign/core/Table';
+import {
+  Table,
+  pixel,
+  proportional,
+  useTableSortable,
+  useTableSortableState,
+} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {Text} from '@astryxdesign/core/Text';
 import {PageFrame} from '../../components/PageFrame';
-import {STOCK_DOC_LABEL, formatDateShort, monthLabel, monthOf, recentMonths} from '../../lib/format';
+import {
+  STOCK_DOC_LABEL,
+  formatDateShort,
+  monthLabel,
+  monthOf,
+  recentMonths,
+} from '../../lib/format';
 import {useStore} from '../../lib/store';
 import type {StockDoc} from '../../lib/types';
 
@@ -50,11 +62,27 @@ export default function StockJournal() {
     )
     .sort((a, b) => b.date.localeCompare(a.date) || b.doc.number.localeCompare(a.doc.number));
 
+  const {sortedData, sortConfig} = useTableSortableState<Row>({
+    data: rows,
+    comparators: {
+      incoming: (a, b) => a.incoming - b.incoming,
+      outgoing: (a, b) => a.outgoing - b.outgoing,
+    },
+  });
+  const sortPlugin = useTableSortable<Row>(sortConfig);
+
   const columns: TableColumn<Row>[] = [
-    {key: 'date', header: 'Дата', width: pixel(110), renderCell: row => formatDateShort(row.date)},
+    {
+      key: 'date',
+      header: 'Дата',
+      sortable: true,
+      width: pixel(132),
+      renderCell: row => formatDateShort(row.date),
+    },
     {
       key: 'doc',
       header: 'Документ',
+      sortable: true,
       width: pixel(170),
       renderCell: row => (
         <Link href={`/print/stock/${row.doc.id}`}>
@@ -62,34 +90,57 @@ export default function StockJournal() {
         </Link>
       ),
     },
-    {key: 'name', header: 'Позиция', width: proportional(3, {minWidth: 220})},
+    {
+      key: 'name',
+      header: 'Позиция',
+      sortable: true,
+      width: proportional(3, {minWidth: 220}),
+    },
     {
       key: 'incoming',
       header: 'Приход',
+      sortable: true,
       width: pixel(100),
       align: 'end',
-      renderCell: row => (row.incoming ? <Text type="body" color="accent">+{row.incoming}</Text> : '—'),
+      renderCell: row =>
+        row.incoming ? (
+          <Text type="body" color="accent">
+            +{row.incoming}
+          </Text>
+        ) : (
+          '—'
+        ),
     },
     {
       key: 'outgoing',
       header: 'Расход',
+      sortable: true,
       width: pixel(100),
       align: 'end',
       renderCell: row => (row.outgoing ? `−${row.outgoing}` : '—'),
     },
-    {key: 'basis', header: 'Основание', width: proportional(2, {minWidth: 180}), renderCell: row => row.basis || '—'},
+    {
+      key: 'basis',
+      header: 'Основание',
+      width: proportional(2, {minWidth: 180}),
+      renderCell: row => row.basis || '—',
+    },
   ];
 
   return (
     <PageFrame
       title="История движения"
-      subtitle="Приход товара и списания по каждой позиции. Выдача на мероприятия здесь не показывается: она лишь временно занимает склад.">
+      subtitle="Приход товара и списания по каждой позиции. Выдача на мероприятия здесь не показывается: она лишь временно занимает склад."
+    >
       <HStack gap={3} wrap="wrap">
         <Selector
           label="Период"
           isLabelHidden
           width={200}
-          options={[{value: ALL, label: 'За всё время'}, ...recentMonths(12).map(value => ({value, label: monthLabel(value)}))]}
+          options={[
+            {value: ALL, label: 'За всё время'},
+            ...recentMonths(12).map(value => ({value, label: monthLabel(value)})),
+          ]}
           value={month}
           onChange={setMonth}
         />
@@ -100,7 +151,9 @@ export default function StockJournal() {
           width={300}
           options={[
             {value: ALL, label: 'Все позиции'},
-            ...catalog.filter(item => item.stock !== null).map(item => ({value: item.id, label: item.name})),
+            ...catalog
+              .filter(item => item.stock !== null)
+              .map(item => ({value: item.id, label: item.name})),
           ]}
           value={itemId}
           onChange={setItemId}
@@ -108,7 +161,13 @@ export default function StockJournal() {
       </HStack>
       <Card padding={0}>
         {rows.length > 0 ? (
-          <Table data={rows} columns={columns} idKey="id" hasHover />
+          <Table
+            data={sortedData}
+            columns={columns}
+            plugins={{sort: sortPlugin}}
+            idKey="id"
+            hasHover
+          />
         ) : (
           <EmptyState title="Движений нет" description="Оформите приход товара или списание." />
         )}

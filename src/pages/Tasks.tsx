@@ -18,11 +18,13 @@ import {PencilSquareIcon, PlusIcon, TrashIcon} from '@heroicons/react/24/outline
 import {FormDialog} from '../components/FormDialog';
 import {PageFrame} from '../components/PageFrame';
 import {newId, todayISO} from '../lib/format';
+import {ROLE_LABEL} from '../lib/permissions';
 import {useCurrentUser} from '../lib/auth';
 import {useStore} from '../lib/store';
 import type {TaskItem} from '../lib/types';
 
-const NONE = '—';
+const NO_ASSIGNEE = 'Не назначен';
+const NO_EVENT = 'Без мероприятия';
 
 type ISODate = NonNullable<DateInputProps['value']>;
 
@@ -105,9 +107,16 @@ export default function Tasks() {
     },
     {
       key: 'assignee',
-      header: 'Ответственный',
+      header: 'Исполнитель',
       width: proportional(2, {minWidth: 150}),
-      renderCell: task => personName(task.assignee) || '—',
+      renderCell: task =>
+        task.assignee ? (
+          <Badge variant="neutral" label={personName(task.assignee) || 'Сотрудник'} />
+        ) : (
+          <Text type="body" color="secondary">
+            Не назначен
+          </Text>
+        ),
     },
     {
       key: 'event',
@@ -213,10 +222,14 @@ export default function Tasks() {
               onChange={value => setDraft({...draft, dueDate: value ?? ''})}
             />
             <Selector
-              label="Ответственный"
+              label="Кому поручить"
+              description="Сотрудник, который должен выполнить задачу"
               options={[
-                {value: '', label: NONE},
-                ...people.map(person => ({value: person.id, label: person.name})),
+                {value: '', label: NO_ASSIGNEE},
+                ...people.map(person => ({
+                  value: person.id,
+                  label: `${person.name} · ${ROLE_LABEL[person.role]}`,
+                })),
               ]}
               value={draft.assignee}
               onChange={assignee => setDraft({...draft, assignee})}
@@ -224,7 +237,7 @@ export default function Tasks() {
             <Selector
               label="Мероприятие"
               options={[
-                {value: '', label: NONE},
+                {value: '', label: NO_EVENT},
                 ...events.map(event => ({value: event.id, label: event.title})),
               ]}
               value={draft.eventId ?? ''}

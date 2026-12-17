@@ -129,6 +129,16 @@ function Navigation() {
           isSelected={pathname === '/events/new'}
         />
         {item('Главная', HomeIcon, '/')}
+        <SideNavItem
+          label="Задачи"
+          icon={CheckCircleIcon}
+          href="/tasks"
+          isSelected={isAt('/tasks')}
+          endContent={
+            openTasks > 0 ? <Badge variant="error" label={String(openTasks)} /> : undefined
+          }
+        />
+        {item('Заметки', DocumentTextIcon, '/notes')}
       </SideNavSection>
 
       <SideNavSection title="Заказы">
@@ -149,19 +159,6 @@ function Navigation() {
         />
         {item('Календарь', CalendarIcon, '/calendar')}
         {item('Клиенты', UsersIcon, '/clients')}
-      </SideNavSection>
-
-      <SideNavSection title="Работа">
-        <SideNavItem
-          label="Задачи"
-          icon={CheckCircleIcon}
-          href="/tasks"
-          isSelected={isAt('/tasks')}
-          endContent={
-            openTasks > 0 ? <Badge variant="error" label={String(openTasks)} /> : undefined
-          }
-        />
-        {item('Заметки', DocumentTextIcon, '/notes')}
       </SideNavSection>
 
       <SideNavSection title="Склад">

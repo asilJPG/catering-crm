@@ -23,6 +23,7 @@ import {
   newToken,
   nextNumber,
   patch,
+  publicUrl,
   query,
   removeFile,
   requireAdmin,
@@ -493,6 +494,56 @@ const removeCatalogTerm: Handler = async (token, {type, kind, name}) =>
     if (term) await c.query('delete from catalog_terms where seq = $1', [term.seq]);
   });
 
+// ── Портфолио для лендинга ──
+
+export const PORTFOLIO_CATEGORIES = [
+  {id: 'wedding', label: 'Свадьбы'},
+  {id: 'corporate', label: 'Корпоративы'},
+  {id: 'buffet', label: 'Фуршеты'},
+  {id: 'banquet', label: 'Банкеты'},
+  {id: 'coffee_break', label: 'Кофе-брейки'},
+  {id: 'dishes', label: 'Блюда'},
+];
+
+const listPortfolio: Handler = async token => {
+  requirePermission(await requireUser(token), 'portfolio');
+  const rows = await query('select * from portfolio order by seq desc');
+  return rows.map(row => {
+    const {imagePath, ...rest} = toApp(row) as Row;
+    return {...rest, hidden: Boolean(rest.hidden), image: publicUrl(imagePath)};
+  });
+};
+
+/** Новое фото (приходит data URL) или правка категории, подписи и видимости существующего. */
+const savePortfolio: Handler = async (token, {id, category, title, hidden, image}) =>
+  tx(async c => {
+    requirePermission(await requireUser(token, c), 'portfolio');
+    if (typeof id !== 'string' || !id) throw new UserError('Некорректные данные');
+    if (!PORTFOLIO_CATEGORIES.some(item => item.id === category)) throw new UserError('Выберите категорию');
+    const existing = await byId(c, SPECS.portfolio, id);
+    if (!existing && typeof image !== 'string') throw new UserError('Выберите фото');
+    const file = typeof image === 'string' ? await resolveImage('portfolio/', id, image, existing?.image_path ?? null) : null;
+    await upsert(c, SPECS.portfolio, {
+      id,
+      category,
+      title: String(title ?? '').trim().slice(0, 120),
+      hidden: Boolean(hidden),
+      imagePath: file?.path ?? existing?.image_path,
+      createdAt: existing?.created_at ?? todayOnServer(),
+    });
+    return file?.obsolete ?? null;
+  }).then(removeFile);
+
+const removePortfolio: Handler = async (token, {id}) => {
+  const path = await tx(async c => {
+    requirePermission(await requireUser(token, c), 'portfolio');
+    const row = await byId(c, SPECS.portfolio, id);
+    await c.query('delete from portfolio where id = $1', [id]);
+    return (row?.image_path as string | undefined) ?? null;
+  });
+  await removeFile(path);
+};
+
 // ── Касса и склад ──
 
 const categoryById = (c: Parameters<typeof query>[2], id: string) => byId(c as never, SPECS.financeCategories, id);
@@ -761,6 +812,9 @@ export const handlers: Record<string, Handler> = {
   addCatalogTerm,
   renameCatalogTerm,
   removeCatalogTerm,
+  listPortfolio,
+  savePortfolio,
+  removePortfolio,
   createStockDoc,
   cancelStockDoc,
 };

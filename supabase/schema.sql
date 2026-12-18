@@ -225,3 +225,18 @@ grant all on all tables    in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 alter default privileges in schema public grant all on tables    to service_role;
 alter default privileges in schema public grant all on sequences to service_role;
+
+-- ── Портфолио для лендинга («События, которые мы накрывали») ──
+-- Фото лежат в том же публичном бакете `catalog` под префиксом `portfolio/`.
+create table if not exists portfolio (
+  seq        bigint generated always as identity,
+  id         text primary key,
+  category   text not null check (category in ('wedding','corporate','buffet','banquet','coffee_break','dishes')),
+  title      text not null default '',
+  image_path text not null,
+  hidden     boolean not null default false,
+  created_at text not null
+);
+alter table portfolio enable row level security;
+revoke all on portfolio from anon, authenticated;
+grant all on portfolio to service_role;

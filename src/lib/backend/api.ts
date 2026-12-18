@@ -1,4 +1,4 @@
-import type {AppUser, CatalogTerm, FinanceCategory, ItemKind, NewFinanceOperation, NewStockDoc, ReturnAct} from '../types';
+import type {AppUser, CatalogTerm, FinanceCategory, ItemKind, NewFinanceOperation, NewStockDoc, PortfolioItem, ReturnAct} from '../types';
 import type {Backend, Collection, NewUserInput, OperationPatch, Snapshot, UserPatch} from './types';
 
 // Клиент серверного API (Vercel Functions + Supabase). Интерфейс не ходит в таблицы напрямую:
@@ -106,6 +106,9 @@ export function createApiBackend(base = ''): Backend {
       call('renameCatalogTerm', {type, kind, from, to}),
     removeCatalogTerm: (type: CatalogTerm['type'], kind: ItemKind | undefined, name: string) =>
       call('removeCatalogTerm', {type, kind, name}),
+    listPortfolio: () => call<PortfolioItem[]>('listPortfolio'),
+    savePortfolio: row => call('savePortfolio', row),
+    removePortfolio: id => call('removePortfolio', {id}),
     createStockDoc: (row: NewStockDoc) => call('createStockDoc', {row}),
     cancelStockDoc: id => call('cancelStockDoc', {id}),
     changePassword: (current, next) => call('changePassword', {current, next}),

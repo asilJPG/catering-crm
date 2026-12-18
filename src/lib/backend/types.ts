@@ -7,6 +7,7 @@ import type {
   FinanceOperation,
   NewFinanceOperation,
   NewStockDoc,
+  PortfolioItem,
   Reservation,
   ReturnAct,
   Role,
@@ -73,6 +74,10 @@ export interface Backend {
     kind: ItemKind | undefined,
     name: string,
   ): Promise<void>;
+  /** Портфолио лендинга. Новое фото передаётся data URL в `image`; у существующего `image` не шлём. */
+  listPortfolio(): Promise<PortfolioItem[]>;
+  savePortfolio(row: Pick<PortfolioItem, 'id' | 'category' | 'title' | 'hidden'> & {image?: string}): Promise<void>;
+  removePortfolio(id: string): Promise<void>;
   createStockDoc(row: NewStockDoc): Promise<void>;
   cancelStockDoc(id: string): Promise<void>;
 

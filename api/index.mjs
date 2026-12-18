@@ -149,6 +149,7 @@ var PERMISSION_KEYS = [
   "catalogServices",
   "catalogKits",
   "catalogTerms",
+  "portfolio",
   // Настройки
   "users"
 ];
@@ -262,6 +263,10 @@ var SPECS = {
   finance: {
     table: "finance",
     cols: ["id", "number", "kind", "date", "amount", "category_id", "event_id", "counterparty", "method", "comment", "source", "stock_doc_id", "status", "created_by", "created_at"]
+  },
+  portfolio: {
+    table: "portfolio",
+    cols: ["id", "category", "title", "image_path", "hidden", "created_at"]
   },
   stockDocs: {
     table: "stock_docs",
@@ -780,6 +785,48 @@ var removeCatalogTerm = async (token, { type, kind, name }) => tx(async (c) => {
   const term = await findTerm(c, type, kind, name);
   if (term) await c.query("delete from catalog_terms where seq = $1", [term.seq]);
 });
+var PORTFOLIO_CATEGORIES = [
+  { id: "wedding", label: "\u0421\u0432\u0430\u0434\u044C\u0431\u044B" },
+  { id: "corporate", label: "\u041A\u043E\u0440\u043F\u043E\u0440\u0430\u0442\u0438\u0432\u044B" },
+  { id: "buffet", label: "\u0424\u0443\u0440\u0448\u0435\u0442\u044B" },
+  { id: "banquet", label: "\u0411\u0430\u043D\u043A\u0435\u0442\u044B" },
+  { id: "coffee_break", label: "\u041A\u043E\u0444\u0435-\u0431\u0440\u0435\u0439\u043A\u0438" },
+  { id: "dishes", label: "\u0411\u043B\u044E\u0434\u0430" }
+];
+var listPortfolio = async (token) => {
+  requirePermission(await requireUser(token), "portfolio");
+  const rows = await query("select * from portfolio order by seq desc");
+  return rows.map((row) => {
+    const { imagePath, ...rest } = toApp(row);
+    return { ...rest, hidden: Boolean(rest.hidden), image: publicUrl(imagePath) };
+  });
+};
+var savePortfolio = async (token, { id, category, title, hidden, image }) => tx(async (c) => {
+  requirePermission(await requireUser(token, c), "portfolio");
+  if (typeof id !== "string" || !id) throw new UserError("\u041D\u0435\u043A\u043E\u0440\u0440\u0435\u043A\u0442\u043D\u044B\u0435 \u0434\u0430\u043D\u043D\u044B\u0435");
+  if (!PORTFOLIO_CATEGORIES.some((item) => item.id === category)) throw new UserError("\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u043A\u0430\u0442\u0435\u0433\u043E\u0440\u0438\u044E");
+  const existing = await byId(c, SPECS.portfolio, id);
+  if (!existing && typeof image !== "string") throw new UserError("\u0412\u044B\u0431\u0435\u0440\u0438\u0442\u0435 \u0444\u043E\u0442\u043E");
+  const file = typeof image === "string" ? await resolveImage("portfolio/", id, image, existing?.image_path ?? null) : null;
+  await upsert(c, SPECS.portfolio, {
+    id,
+    category,
+    title: String(title ?? "").trim().slice(0, 120),
+    hidden: Boolean(hidden),
+    imagePath: file?.path ?? existing?.image_path,
+    createdAt: existing?.created_at ?? todayOnServer()
+  });
+  return file?.obsolete ?? null;
+}).then(removeFile);
+var removePortfolio = async (token, { id }) => {
+  const path = await tx(async (c) => {
+    requirePermission(await requireUser(token, c), "portfolio");
+    const row = await byId(c, SPECS.portfolio, id);
+    await c.query("delete from portfolio where id = $1", [id]);
+    return row?.image_path ?? null;
+  });
+  await removeFile(path);
+};
 var categoryById = (c, id) => byId(c, SPECS.financeCategories, id);
 var createOperation = async (token, { row }) => tx(async (c) => {
   const user = await requireUser(token, c);
@@ -1011,6 +1058,9 @@ var handlers = {
   addCatalogTerm,
   renameCatalogTerm,
   removeCatalogTerm,
+  listPortfolio,
+  savePortfolio,
+  removePortfolio,
   createStockDoc,
   cancelStockDoc
 };
@@ -1144,6 +1194,23 @@ async function landingMenu() {
     { ...CORS, "Cache-Control": "public, max-age=60, stale-while-revalidate=300" }
   );
 }
+async function landingPortfolio() {
+  const rows = await query("select * from portfolio where not hidden order by seq desc");
+  const used = new Set(rows.map((row) => row.category));
+  return json(
+    200,
+    {
+      categories: PORTFOLIO_CATEGORIES.filter((item) => used.has(item.id)),
+      items: rows.map((row) => ({
+        id: row.id,
+        category: row.category,
+        title: row.title,
+        imageUrl: publicUrl(row.image_path)
+      }))
+    },
+    { ...CORS, "Cache-Control": "public, max-age=60, stale-while-revalidate=300" }
+  );
+}
 async function landingImage(id) {
   const rows = await query("select * from catalog where id = $1", [id]);
   const item = rows[0];
@@ -1180,6 +1247,7 @@ async function route(req) {
     if (path === "/api/rpc" && method === "POST") return await rpc(req);
     if (path === "/landing/order" && method === "POST") return await landingOrder(req);
     if (path === "/landing/menu" && method === "GET") return await landingMenu();
+    if (path === "/landing/portfolio" && method === "GET") return await landingPortfolio();
     if (path.startsWith("/landing/menu/image/") && method === "GET") {
       return await landingImage(decodeURIComponent(path.slice("/landing/menu/image/".length)));
     }

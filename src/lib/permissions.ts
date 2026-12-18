@@ -45,6 +45,7 @@ export const PERMISSION_KEYS = [
   'catalogServices',
   'catalogKits',
   'catalogTerms',
+  'portfolio',
   // Настройки
   'users',
 ] as const;
@@ -113,6 +114,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
       {key: 'catalogServices', label: 'Персонал и услуги', hint: 'Официанты, повара, доставка'},
       {key: 'catalogKits', label: 'Комплекты', hint: 'Готовые наборы мебели и посуды'},
       {key: 'catalogTerms', label: 'Папки и единицы', hint: 'Категории каталога и единицы измерения'},
+      {key: 'portfolio', label: 'Портфолио сайта', hint: 'Фото событий для раздела «Портфолио» на лендинге'},
     ],
   },
   {

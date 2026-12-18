@@ -3,7 +3,7 @@
 import {timingSafeEqual} from 'node:crypto';
 import {dishFormats} from '../src/lib/format.ts';
 import type {CatalogItem} from '../src/lib/types.ts';
-import {handlers} from './handlers.ts';
+import {handlers, PORTFOLIO_CATEGORIES} from './handlers.ts';
 import {publicUrl, query, todayOnServer, tx, UserError, type Row} from './core.ts';
 
 export type Req = {method: string; path: string; headers: Record<string, string>; body: unknown};
@@ -135,6 +135,25 @@ async function landingMenu(): Promise<Res> {
   );
 }
 
+/** Портфолио для лендинга: только не скрытые фото, новые первыми. */
+async function landingPortfolio(): Promise<Res> {
+  const rows = await query('select * from portfolio where not hidden order by seq desc');
+  const used = new Set(rows.map(row => row.category));
+  return json(
+    200,
+    {
+      categories: PORTFOLIO_CATEGORIES.filter(item => used.has(item.id)),
+      items: rows.map(row => ({
+        id: row.id,
+        category: row.category,
+        title: row.title,
+        imageUrl: publicUrl(row.image_path),
+      })),
+    },
+    {...CORS, 'Cache-Control': 'public, max-age=60, stale-while-revalidate=300'},
+  );
+}
+
 /** Старый адрес картинки `/landing/menu/image/<id>`: перенаправляем на CDN, чтобы старые ссылки жили. */
 async function landingImage(id: string): Promise<Res> {
   const rows = await query('select * from catalog where id = $1', [id]);
@@ -176,6 +195,7 @@ export async function route(req: Req): Promise<Res> {
     if (path === '/api/rpc' && method === 'POST') return await rpc(req);
     if (path === '/landing/order' && method === 'POST') return await landingOrder(req);
     if (path === '/landing/menu' && method === 'GET') return await landingMenu();
+    if (path === '/landing/portfolio' && method === 'GET') return await landingPortfolio();
     if (path.startsWith('/landing/menu/image/') && method === 'GET') {
       return await landingImage(decodeURIComponent(path.slice('/landing/menu/image/'.length)));
     }

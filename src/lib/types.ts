@@ -290,3 +290,25 @@ export type NewStockDoc = Pick<
   /** Как оплачена закупка (для поступления — уходит в автоматический расход). */
   method: PaymentMethod;
 };
+
+/** Фото для раздела «Портфолио» на лендинге. */
+export type PortfolioCategory = 'wedding' | 'corporate' | 'buffet' | 'banquet' | 'coffee_break' | 'dishes';
+
+export type PortfolioItem = {
+  id: string;
+  category: PortfolioCategory;
+  title: string;
+  hidden: boolean;
+  /** Публичный адрес фото в хранилище. */
+  image: string;
+  createdAt: string;
+};
+
+export const PORTFOLIO_CATEGORIES: {id: PortfolioCategory; label: string}[] = [
+  {id: 'wedding', label: 'Свадьбы'},
+  {id: 'corporate', label: 'Корпоративы'},
+  {id: 'buffet', label: 'Фуршеты'},
+  {id: 'banquet', label: 'Банкеты'},
+  {id: 'coffee_break', label: 'Кофе-брейки'},
+  {id: 'dishes', label: 'Блюда'},
+];

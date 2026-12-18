@@ -32,6 +32,7 @@ import {
   InboxArrowDownIcon,
   KeyIcon,
   MinusCircleIcon,
+  PhotoIcon,
   PlusIcon,
   RectangleGroupIcon,
   RectangleStackIcon,
@@ -56,6 +57,7 @@ import Estimate from './pages/Estimate';
 import Login from './pages/Login';
 import Users from './pages/Users';
 import Profile from './pages/Profile';
+import Portfolio from './pages/Portfolio';
 import Access from './pages/Access';
 import Dashboard from './pages/Dashboard';
 import Orders from './pages/Orders';
@@ -238,6 +240,7 @@ function Navigation() {
           {item('Комплекты', Squares2X2Icon, '/catalog/kits')}
           {item('Папки каталога', FolderIcon, '/catalog/categories')}
           {item('Единицы измерения', ScaleIcon, '/catalog/units')}
+          {can.has('portfolio') ? item('Портфолио сайта', PhotoIcon, '/catalog/portfolio') : null}
         </SideNavItem>
 
         {can.manageUsers ? item('Сотрудники', KeyIcon, '/users') : null}
@@ -310,6 +313,11 @@ function Shell() {
               <Route
                 path="/catalog/services"
                 element={<Catalog key="services" section="services" />}
+              />
+ 
+              <Route
+                path="/catalog/portfolio"
+                element={allowed(can.has('portfolio'), <Portfolio />)}
               />
               <Route path="/catalog/kits" element={<Catalog key="kits" section="kits" />} />
               <Route

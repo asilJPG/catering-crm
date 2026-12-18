@@ -1,3 +1,10 @@
 {
-  "rewrites": [{"source": "/(.*)", "destination": "/index.html"}]
+  "functions": {"api/index.mjs": {"maxDuration": 30}},
+  "rewrites": [
+    {"source": "/api/rpc", "destination": "/api/index?route=/api/rpc"},
+    {"source": "/landing/order", "destination": "/api/index?route=/landing/order"},
+    {"source": "/landing/menu", "destination": "/api/index?route=/landing/menu"},
+    {"source": "/landing/menu/image/:id", "destination": "/api/index?route=/landing/menu/image/:id"},
+    {"source": "/((?!api/).*)", "destination": "/index.html"}
+  ]
 }

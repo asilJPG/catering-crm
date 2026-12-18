@@ -1,4 +1,4 @@
-import {useState, type ComponentProps, type ReactElement} from 'react';
+import type {ComponentProps, ReactElement} from 'react';
 import {Link as RouterLink, Navigate, Route, Routes, useLocation} from 'react-router-dom';
 import {Theme} from '@astryxdesign/core/theme';
 import {InternationalizationProvider} from '@astryxdesign/core/i18n';
@@ -48,7 +48,6 @@ import {
   UserGroupIcon,
   UsersIcon,
 } from '@heroicons/react/24/outline';
-import {ChangePasswordDialog} from './components/ChangePasswordDialog';
 import {AuthProvider, useAuth, useCurrentUser} from './lib/auth';
 import {ROLE_LABEL} from './lib/permissions';
 import {StoreProvider, useStore} from './lib/store';
@@ -56,6 +55,7 @@ import Calendar from './pages/Calendar';
 import Estimate from './pages/Estimate';
 import Login from './pages/Login';
 import Users from './pages/Users';
+import Profile from './pages/Profile';
 import Access from './pages/Access';
 import Dashboard from './pages/Dashboard';
 import Orders from './pages/Orders';
@@ -89,7 +89,6 @@ function Navigation() {
   const {orders, tasks} = useStore();
   const {user, can} = useCurrentUser();
   const {signOut} = useAuth();
-  const [isPasswordOpen, setIsPasswordOpen] = useState(false);
   const newOrders = orders.filter(order => order.status === 'new').length;
   const openTasks = tasks.filter(task => !task.done).length;
   const isAt = (path: string, exact = false) =>
@@ -110,7 +109,6 @@ function Navigation() {
   const catalogActive = isAt('/catalog');
 
   return (
-    <>
     <SideNav
       collapsible
       className="ayyom-sidenav"
@@ -119,12 +117,9 @@ function Navigation() {
           <SideNavItem
             label={user.name}
             icon={UserCircleIcon}
+            href="/profile"
+            isSelected={isAt('/profile')}
             endContent={<Badge variant="neutral" label={ROLE_LABEL[user.role]} />}
-          />
-          <SideNavItem
-            label="Сменить пароль"
-            icon={KeyIcon}
-            onClick={() => setIsPasswordOpen(true)}
           />
           <SideNavItem
             label="Выйти"
@@ -249,8 +244,6 @@ function Navigation() {
         {can.manageUsers ? item('Права доступа', ShieldCheckIcon, '/users/access') : null}
       </SideNavSection>
     </SideNav>
-    <ChangePasswordDialog isOpen={isPasswordOpen} onClose={() => setIsPasswordOpen(false)} />
-    </>
   );
 }
 
@@ -372,6 +365,7 @@ function Shell() {
               <Route path="/clients" element={allowed(can.has('clients'), <Clients />)} />
               <Route path="/tasks" element={allowed(can.has('tasks'), <Tasks />)} />
               <Route path="/notes" element={allowed(can.has('notes'), <Notes />)} />
+              <Route path="/profile" element={<Profile />} />
               <Route path="/users" element={allowed(can.manageUsers, <Users />)} />
               <Route path="/users/access" element={allowed(can.manageUsers, <Access />)} />
               <Route path="*" element={<Navigate to="/" replace />} />

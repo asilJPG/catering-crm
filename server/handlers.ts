@@ -113,6 +113,23 @@ const changePassword: Handler = async (token, {current, next}) =>
     await c.query('delete from sessions where user_id = $1 and token <> $2', [user.id, token]);
   });
 
+/** Своё имя может менять любой сотрудник; роль, права и доступ — только администратор. */
+const updateProfile: Handler = async (token, {name}) => {
+  const user = await requireUser(token);
+  const next = String(name ?? '').trim().replace(/\s+/g, ' ');
+  if (!next) throw new UserError('Укажите имя');
+  if (next.length > 80) throw new UserError('Слишком длинное имя');
+  await query('update users set name = $2 where id = $1', [user.id, next]);
+  return toAppUser({...user, name: next});
+};
+
+/** Выход со всех остальных устройств: закрываем все сессии, кроме текущей. */
+const signOutOthers: Handler = async token => {
+  const user = await requireUser(token);
+  const rows = await query('delete from sessions where user_id = $1 and token <> $2 returning token', [user.id, token]);
+  return {closed: rows.length};
+};
+
 const createUser: Handler = async (token, {name, role, password}) =>
   tx(async c => {
     requireAdmin(await userFor(token, c));
@@ -726,6 +743,8 @@ export const handlers: Record<string, Handler> = {
   signOut,
   listPeople,
   changePassword,
+  updateProfile,
+  signOutOthers,
   createUser,
   updateUser,
   deleteUser,

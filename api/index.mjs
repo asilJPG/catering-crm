@@ -472,6 +472,19 @@ var changePassword = async (token, { current, next }) => tx(async (c) => {
   await c.query("update users set pass_hash = $2 where id = $1", [user.id, passHash]);
   await c.query("delete from sessions where user_id = $1 and token <> $2", [user.id, token]);
 });
+var updateProfile = async (token, { name }) => {
+  const user = await requireUser(token);
+  const next = String(name ?? "").trim().replace(/\s+/g, " ");
+  if (!next) throw new UserError("\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u0438\u043C\u044F");
+  if (next.length > 80) throw new UserError("\u0421\u043B\u0438\u0448\u043A\u043E\u043C \u0434\u043B\u0438\u043D\u043D\u043E\u0435 \u0438\u043C\u044F");
+  await query("update users set name = $2 where id = $1", [user.id, next]);
+  return toAppUser({ ...user, name: next });
+};
+var signOutOthers = async (token) => {
+  const user = await requireUser(token);
+  const rows = await query("delete from sessions where user_id = $1 and token <> $2 returning token", [user.id, token]);
+  return { closed: rows.length };
+};
 var createUser = async (token, { name, role, password }) => tx(async (c) => {
   requireAdmin(await userFor(token, c));
   if (!String(name ?? "").trim()) throw new UserError("\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u0438\u043C\u044F");
@@ -980,6 +993,8 @@ var handlers = {
   signOut,
   listPeople,
   changePassword,
+  updateProfile,
+  signOutOthers,
   createUser,
   updateUser,
   deleteUser,

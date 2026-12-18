@@ -2,6 +2,8 @@
 import {createServer} from 'node:http';
 import {route} from './api.ts';
 
+const port = Number(process.env.API_PORT ?? 3001);
+
 createServer(async (request, response) => {
   const chunks: Buffer[] = [];
   for await (const chunk of request) chunks.push(chunk as Buffer);
@@ -21,4 +23,4 @@ createServer(async (request, response) => {
   });
   response.writeHead(result.status, result.headers);
   response.end(result.body);
-}).listen(3001, () => console.log('API: http://localhost:3001'));
+}).listen(port, () => console.log(`API: http://localhost:${port}`));

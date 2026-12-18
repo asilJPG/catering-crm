@@ -7,5 +7,10 @@ export default defineConfig({
   resolve: { dedupe: ['react', 'react-dom'] },
   optimizeDeps: { force: true },
   // Локально API поднимается отдельно: npm run dev:api (порт 3001).
-  server: { proxy: { '/api': 'http://localhost:3001', '/landing': 'http://localhost:3001' } },
+  server: {
+    proxy: {
+      '/api': `http://localhost:${process.env.API_PORT ?? 3001}`,
+      '/landing': `http://localhost:${process.env.API_PORT ?? 3001}`,
+    },
+  },
 })

@@ -78,6 +78,10 @@ export interface Backend {
 
   /** Смена собственного пароля: нужен текущий. */
   changePassword(current: string, next: string): Promise<void>;
+  /** Своё имя; возвращает обновлённого пользователя. */
+  updateProfile(name: string): Promise<AppUser>;
+  /** Закрывает сессии на всех других устройствах; возвращает, сколько закрыто. */
+  signOutOthers(): Promise<number>;
   listPeople(): Promise<AppUser[]>;
   createUser(input: NewUserInput): Promise<void>;
   updateUser(id: string, patch: UserPatch): Promise<void>;

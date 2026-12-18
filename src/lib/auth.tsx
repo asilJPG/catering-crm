@@ -16,6 +16,8 @@ type Auth = {
   isLoading: boolean;
   signIn: (password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /** Обновить данные текущего пользователя после правки профиля. */
+  setUser: (user: AppUser) => void;
 };
 
 const AuthContext = createContext<Auth | null>(null);
@@ -42,7 +44,7 @@ export function AuthProvider({children}: {children: ReactNode}) {
   }, []);
 
   const value = useMemo(
-    () => ({user, isLoading, signIn, signOut}),
+    () => ({user, isLoading, signIn, signOut, setUser}),
     [user, isLoading, signIn, signOut],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

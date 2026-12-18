@@ -58,6 +58,12 @@ r=await rpc(M,'changePassword',{current:'mgrpass11',next:'brandnew1'}); ok('chpw
 r=await rpc(M,'getSession'); ok('chpw keeps current session',r.result?.role==='manager',r);
 r=await rpc('','signIn',{password:'brandnew1',deviceId:'z'}); ok('chpw new password logs in',!!r.result?.token,r);
 r=await rpc('','signIn',{password:'mgrpass11',deviceId:'z'}); ok('chpw old password dead',r.error==='Неверный пароль',r);
+r=await rpc(M2,'updateProfile',{name:'  Новое   имя '}); ok('profile rename',r.result?.name==='Новое имя',r);
+r=await rpc(M2,'updateProfile',{name:' '}); ok('profile empty name',/Укажите имя/.test(r.error??''),r);
+r=await rpc('','signIn',{password:'mgrpass22',deviceId:'z2'}); const M2b=r.result.token;
+r=await rpc(M2,'signOutOthers'); ok('signOutOthers closes other',r.result?.closed>=1,r);
+r=await rpc(M2b,'getSession'); ok('other session dead',r.result===null,r);
+r=await rpc(M2,'getSession'); ok('current session alive',r.result?.name==='Новое имя',r);
 // throttling
 for(let i=0;i<9;i++) await rpc('','signIn',{password:'nope'+i,deviceId:'bruteforce'});
 r=await rpc('','signIn',{password:'adminpass1',deviceId:'bruteforce'}); ok('throttle',/Слишком много/.test(r.error??''),r);

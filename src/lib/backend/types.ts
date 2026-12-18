@@ -76,6 +76,8 @@ export interface Backend {
   createStockDoc(row: NewStockDoc): Promise<void>;
   cancelStockDoc(id: string): Promise<void>;
 
+  /** Смена собственного пароля: нужен текущий. */
+  changePassword(current: string, next: string): Promise<void>;
   listPeople(): Promise<AppUser[]>;
   createUser(input: NewUserInput): Promise<void>;
   updateUser(id: string, patch: UserPatch): Promise<void>;

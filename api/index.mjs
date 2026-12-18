@@ -458,6 +458,20 @@ var listPeople = async (token) => {
   const users = await query("select * from users");
   return users.map(toAppUser).sort((a, b) => a.name.localeCompare(b.name, "ru"));
 };
+var changePassword = async (token, { current, next }) => tx(async (c) => {
+  const user = await requireUser(token, c);
+  if (!current || String(current).length > 200 || String(next ?? "").length > 200) {
+    throw new UserError("\u0412\u0432\u0435\u0434\u0438\u0442\u0435 \u0442\u0435\u043A\u0443\u0449\u0438\u0439 \u0438 \u043D\u043E\u0432\u044B\u0439 \u043F\u0430\u0440\u043E\u043B\u044C");
+  }
+  if (hashPassword(String(current)) !== user.pass_hash) throw new UserError("\u0422\u0435\u043A\u0443\u0449\u0438\u0439 \u043F\u0430\u0440\u043E\u043B\u044C \u0443\u043A\u0430\u0437\u0430\u043D \u043D\u0435\u0432\u0435\u0440\u043D\u043E");
+  checkPassword(String(next ?? ""));
+  const passHash = hashPassword(String(next));
+  if (passHash === user.pass_hash) throw new UserError("\u041D\u043E\u0432\u044B\u0439 \u043F\u0430\u0440\u043E\u043B\u044C \u0441\u043E\u0432\u043F\u0430\u0434\u0430\u0435\u0442 \u0441 \u0442\u0435\u043A\u0443\u0449\u0438\u043C");
+  const owner = (await query("select id from users where pass_hash = $1", [passHash], c))[0];
+  if (owner) throw new UserError("\u0422\u0430\u043A\u043E\u0439 \u043F\u0430\u0440\u043E\u043B\u044C \u0443\u0436\u0435 \u0438\u0441\u043F\u043E\u043B\u044C\u0437\u0443\u0435\u0442\u0441\u044F. \u041F\u0440\u0438\u0434\u0443\u043C\u0430\u0439\u0442\u0435 \u0434\u0440\u0443\u0433\u043E\u0439.");
+  await c.query("update users set pass_hash = $2 where id = $1", [user.id, passHash]);
+  await c.query("delete from sessions where user_id = $1 and token <> $2", [user.id, token]);
+});
 var createUser = async (token, { name, role, password }) => tx(async (c) => {
   requireAdmin(await userFor(token, c));
   if (!String(name ?? "").trim()) throw new UserError("\u0423\u043A\u0430\u0436\u0438\u0442\u0435 \u0438\u043C\u044F");
@@ -965,6 +979,7 @@ var handlers = {
   signIn,
   signOut,
   listPeople,
+  changePassword,
   createUser,
   updateUser,
   deleteUser,

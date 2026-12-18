@@ -1,4 +1,4 @@
-import type {ComponentProps, ReactElement} from 'react';
+import {useState, type ComponentProps, type ReactElement} from 'react';
 import {Link as RouterLink, Navigate, Route, Routes, useLocation} from 'react-router-dom';
 import {Theme} from '@astryxdesign/core/theme';
 import {InternationalizationProvider} from '@astryxdesign/core/i18n';
@@ -48,6 +48,7 @@ import {
   UserGroupIcon,
   UsersIcon,
 } from '@heroicons/react/24/outline';
+import {ChangePasswordDialog} from './components/ChangePasswordDialog';
 import {AuthProvider, useAuth, useCurrentUser} from './lib/auth';
 import {ROLE_LABEL} from './lib/permissions';
 import {StoreProvider, useStore} from './lib/store';
@@ -88,6 +89,7 @@ function Navigation() {
   const {orders, tasks} = useStore();
   const {user, can} = useCurrentUser();
   const {signOut} = useAuth();
+  const [isPasswordOpen, setIsPasswordOpen] = useState(false);
   const newOrders = orders.filter(order => order.status === 'new').length;
   const openTasks = tasks.filter(task => !task.done).length;
   const isAt = (path: string, exact = false) =>
@@ -108,6 +110,7 @@ function Navigation() {
   const catalogActive = isAt('/catalog');
 
   return (
+    <>
     <SideNav
       collapsible
       className="ayyom-sidenav"
@@ -117,6 +120,11 @@ function Navigation() {
             label={user.name}
             icon={UserCircleIcon}
             endContent={<Badge variant="neutral" label={ROLE_LABEL[user.role]} />}
+          />
+          <SideNavItem
+            label="Сменить пароль"
+            icon={KeyIcon}
+            onClick={() => setIsPasswordOpen(true)}
           />
           <SideNavItem
             label="Выйти"
@@ -241,6 +249,8 @@ function Navigation() {
         {can.manageUsers ? item('Права доступа', ShieldCheckIcon, '/users/access') : null}
       </SideNavSection>
     </SideNav>
+    <ChangePasswordDialog isOpen={isPasswordOpen} onClose={() => setIsPasswordOpen(false)} />
+    </>
   );
 }
 

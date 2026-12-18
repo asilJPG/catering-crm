@@ -51,6 +51,13 @@ r=await rpc(A,'setPermissions',{id:nu.id,permissions:['events','bogus']}); ok('p
 r=await rpc(A,'updateUser',{id:nu.id,active:false}); ok('disable user',!r.error,r);
 r=await rpc('','signIn',{password:'newpass123',deviceId:'d2'}); ok('disabled cannot login',/отключена/.test(r.error??''),r);
 r=await rpc(A,'deleteUser',{id:'u-admin'}); ok('cannot delete self',/Свою/.test(r.error??''),r);
+r=await rpc(M,'changePassword',{current:'wrong',next:'brandnew1'}); ok('chpw wrong current',/неверно/.test(r.error??''),r);
+r=await rpc(M,'changePassword',{current:'mgrpass11',next:'123'}); ok('chpw too short',/не короче/.test(r.error??''),r);
+r=await rpc(M,'changePassword',{current:'mgrpass11',next:'mgrpass22'}); ok('chpw taken',/уже используется/.test(r.error??''),r);
+r=await rpc(M,'changePassword',{current:'mgrpass11',next:'brandnew1'}); ok('chpw ok',!r.error,r);
+r=await rpc(M,'getSession'); ok('chpw keeps current session',r.result?.role==='manager',r);
+r=await rpc('','signIn',{password:'brandnew1',deviceId:'z'}); ok('chpw new password logs in',!!r.result?.token,r);
+r=await rpc('','signIn',{password:'mgrpass11',deviceId:'z'}); ok('chpw old password dead',r.error==='Неверный пароль',r);
 // throttling
 for(let i=0;i<9;i++) await rpc('','signIn',{password:'nope'+i,deviceId:'bruteforce'});
 r=await rpc('','signIn',{password:'adminpass1',deviceId:'bruteforce'}); ok('throttle',/Слишком много/.test(r.error??''),r);

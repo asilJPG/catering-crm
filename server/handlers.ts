@@ -96,6 +96,23 @@ const listPeople: Handler = async token => {
   return users.map(toAppUser).sort((a, b) => a.name.localeCompare(b.name, 'ru'));
 };
 
+/** Смена своего пароля: нужен текущий. Остальные открытые сессии закрываются, текущая остаётся. */
+const changePassword: Handler = async (token, {current, next}) =>
+  tx(async c => {
+    const user = await requireUser(token, c);
+    if (!current || String(current).length > 200 || String(next ?? '').length > 200) {
+      throw new UserError('Введите текущий и новый пароль');
+    }
+    if (hashPassword(String(current)) !== user.pass_hash) throw new UserError('Текущий пароль указан неверно');
+    checkPassword(String(next ?? ''));
+    const passHash = hashPassword(String(next));
+    if (passHash === user.pass_hash) throw new UserError('Новый пароль совпадает с текущим');
+    const owner = (await query('select id from users where pass_hash = $1', [passHash], c))[0];
+    if (owner) throw new UserError('Такой пароль уже используется. Придумайте другой.');
+    await c.query('update users set pass_hash = $2 where id = $1', [user.id, passHash]);
+    await c.query('delete from sessions where user_id = $1 and token <> $2', [user.id, token]);
+  });
+
 const createUser: Handler = async (token, {name, role, password}) =>
   tx(async c => {
     requireAdmin(await userFor(token, c));
@@ -708,6 +725,7 @@ export const handlers: Record<string, Handler> = {
   signIn,
   signOut,
   listPeople,
+  changePassword,
   createUser,
   updateUser,
   deleteUser,

@@ -108,6 +108,7 @@ export function createApiBackend(base = ''): Backend {
       call('removeCatalogTerm', {type, kind, name}),
     createStockDoc: (row: NewStockDoc) => call('createStockDoc', {row}),
     cancelStockDoc: id => call('cancelStockDoc', {id}),
+    changePassword: (current, next) => call('changePassword', {current, next}),
     listPeople: () => call<AppUser[]>('listPeople'),
     createUser: (input: NewUserInput) => call('createUser', input),
     updateUser: (id, patch: UserPatch) => call('updateUser', {id, ...patch}),

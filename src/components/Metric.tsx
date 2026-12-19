@@ -38,5 +38,11 @@ export function Metric({
       ) : null}
     </VStack>
   );
-  return onClick ? <ClickableCard onClick={onClick}>{body}</ClickableCard> : <Card>{body}</Card>;
+  return onClick ? (
+    <ClickableCard label={`${label}: открыть документы`} onClick={onClick}>
+      {body}
+    </ClickableCard>
+  ) : (
+    <Card>{body}</Card>
+  );
 }

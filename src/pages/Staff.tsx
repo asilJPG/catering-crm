@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {useSearchParams} from 'react-router-dom';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Banner} from '@astryxdesign/core/Banner';
@@ -51,6 +52,7 @@ const emptyPerson = (): StaffMember => ({
 });
 
 const NO_POSITION = '';
+const ALL_POSITIONS = '__all__';
 
 /** Пока таблиц нет: администратор создаёт их кнопкой, остальным объясняем, к кому идти. */
 function SetupCard() {
@@ -112,9 +114,16 @@ function SetupCard() {
 
 export default function Staff() {
   const {staff, staffReady, eventStaff, events, catalog, saveStaff, removeStaff} = useStore();
-  const [filter, setFilter] = useState<Filter>('active');
+  // Переходы из каталога: ?person=<id> — открыть карточку, ?new=<должность> — новый человек на должность.
+  const [params, setParams] = useSearchParams();
+  const linkedPerson = staff.find(person => person.id === params.get('person')) ?? null;
+  const newFor = params.get('new');
+  const [filter, setFilter] = useState<Filter>(linkedPerson && !linkedPerson.active ? 'all' : 'active');
   const [search, setSearch] = useState('');
-  const [draft, setDraft] = useState<StaffMember | null>(null);
+  const [position, setPosition] = useState(ALL_POSITIONS);
+  const [draft, setDraft] = useState<StaffMember | null>(
+    linkedPerson ?? (newFor !== null ? {...emptyPerson(), positionId: newFor || undefined} : null),
+  );
   const [toRemove, setToRemove] = useState<StaffMember | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -127,11 +136,21 @@ export default function Staff() {
     person.name.toLowerCase().includes(query) ||
     (digits !== '' && person.phone.replace(/\D/g, '').includes(digits)) ||
     (person.telegram !== '' && person.telegram.toLowerCase().includes(query.replace(/^@/, '')));
-  const visible = staff.filter(person => (filter === 'all' || person.active) && matches(person));
+  const visible = staff.filter(
+    person =>
+      (filter === 'all' || person.active) &&
+      (position === ALL_POSITIONS || (person.positionId ?? NO_POSITION) === position) &&
+      matches(person),
+  );
 
   const openDraft = (person: StaffMember) => {
     setError(null);
     setDraft(person);
+  };
+
+  const closeDraft = () => {
+    setDraft(null);
+    if (params.has('person') || params.has('new')) setParams({}, {replace: true});
   };
 
   const nextEvents = (id: string) => upcomingFor(id, eventStaff, events, today);
@@ -155,9 +174,11 @@ export default function Staff() {
       renderCell: person => (
         <VStack gap={0}>
           <HStack gap={2} vAlign="center">
-            <Text type="body" weight="medium">
-              {person.name}
-            </Text>
+            <Link label={`Карточка: ${person.name}`} onClick={() => openDraft(person)}>
+              <Text type="body" weight="medium">
+                {person.name}
+              </Text>
+            </Link>
             {person.active ? null : <Badge variant="neutral" label="Не работает" />}
           </HStack>
           {person.note ? (
@@ -237,7 +258,7 @@ export default function Staff() {
     try {
       setError(null);
       await saveStaff(row);
-      setDraft(null);
+      closeDraft();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Не удалось сохранить');
     }
@@ -286,6 +307,18 @@ export default function Staff() {
           />
           <SegmentedControlItem value="all" label={`Все (${staff.length})`} />
         </SegmentedControl>
+        <Selector
+          label="Должность"
+          isLabelHidden
+          width={220}
+          options={[
+            {value: ALL_POSITIONS, label: 'Все должности'},
+            ...positions,
+            {value: NO_POSITION, label: 'Без должности'},
+          ]}
+          value={position}
+          onChange={setPosition}
+        />
         <TextInput
           label="Поиск"
           isLabelHidden
@@ -316,7 +349,7 @@ export default function Staff() {
         isOpen={draft !== null}
         title={draft?.id ? 'Человек из персонала' : 'Новый человек в персонале'}
         isSubmitDisabled={!draft || !draft.name.trim() || draft.phone.replace(/\D/g, '').length < 7}
-        onClose={() => setDraft(null)}
+        onClose={closeDraft}
         onSubmit={submit}
       >
         {draft ? (

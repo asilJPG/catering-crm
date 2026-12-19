@@ -11,6 +11,7 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {IconButton} from '@astryxdesign/core/IconButton';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {NumberInput} from '@astryxdesign/core/NumberInput';
+import {Link} from '@astryxdesign/core/Link';
 import {Selector} from '@astryxdesign/core/Selector';
 import {Switch} from '@astryxdesign/core/Switch';
 import {Tab, TabList} from '@astryxdesign/core/TabList';
@@ -37,6 +38,7 @@ import {TechCardEditor} from '../components/TechCardEditor';
 import {TermSelect} from '../components/TermSelect';
 import {FormDialog} from '../components/FormDialog';
 import {KitsManager} from '../components/KitsManager';
+import {RoleStaffDialog} from '../components/RoleStaffDialog';
 import {PageFrame} from '../components/PageFrame';
 import {useCurrentUser} from '../lib/auth';
 import {
@@ -98,8 +100,12 @@ const SECTIONS: Record<CatalogSection, {title: string; subtitle: string; kinds: 
 
 export default function Catalog({section}: {section: CatalogSection}) {
   const config = SECTIONS[section];
-  const {catalog, catalogTerms, reservations, saveCatalogItem, removeCatalogItem, addCatalogTerm} =
+  const {catalog, catalogTerms, reservations, saveCatalogItem, removeCatalogItem, addCatalogTerm, staff, staffReady} =
     useStore();
+  // Персонал: по клику на должность показываем людей на ней.
+  const [roleView, setRoleView] = useState<CatalogItem | null>(null);
+  const peopleOn = (id: string) =>
+    staff.filter(person => person.active && person.positionId === id).length;
   const today = todayISO();
   const {can} = useCurrentUser();
   // ?item=<id> — открыть карточку позиции сразу (переход со справочника единиц).
@@ -242,11 +248,23 @@ export default function Catalog({section}: {section: CatalogSection}) {
           );
           if (item.weight) meta.push(`${item.weight} г`);
         }
+        if (kind === 'service' && staffReady) {
+          const count = peopleOn(item.id);
+          meta.push(count > 0 ? `Людей: ${count}` : 'Людей нет');
+        }
         return (
           <VStack gap={0}>
-            <Text type="body" weight="medium">
-              {item.name}
-            </Text>
+            {kind === 'service' ? (
+              <Link label={`Кто работает: ${item.name}`} onClick={() => setRoleView(item)}>
+                <Text type="body" weight="medium">
+                  {item.name}
+                </Text>
+              </Link>
+            ) : (
+              <Text type="body" weight="medium">
+                {item.name}
+              </Text>
+            )}
             {meta.length > 0 && (
               <Text type="supporting" color="secondary">
                 {meta.join(' · ')}
@@ -489,6 +507,8 @@ export default function Catalog({section}: {section: CatalogSection}) {
           </Card>
         </VStack>
       ) : null}
+
+      {roleView ? <RoleStaffDialog role={roleView} onClose={() => setRoleView(null)} /> : null}
 
       <FormDialog
         isOpen={newFolder !== null}

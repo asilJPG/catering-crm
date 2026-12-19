@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {useSearchParams} from 'react-router-dom';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
@@ -36,7 +37,11 @@ export function kitContents(kit: Kit, names: Map<string, string>): string {
 
 export function KitsManager({canEdit}: {canEdit: boolean}) {
   const {kits, catalog, saveKit, removeKit} = useStore();
-  const [draft, setDraft] = useState<Kit | null>(null);
+  // ?item=<id> — открыть комплект сразу (переход из «Где используется» на складе).
+  const [params] = useSearchParams();
+  const [draft, setDraft] = useState<Kit | null>(() =>
+    canEdit ? (kits.find(kit => kit.id === params.get('item')) ?? null) : null,
+  );
   const [toRemove, setToRemove] = useState<Kit | null>(null);
 
   const stockItems = catalog.filter(item => item.stock !== null);

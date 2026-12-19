@@ -96,7 +96,7 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     items: [
       {key: 'financeIncome', label: 'Доходы', hint: 'Приходы кассы, оплаты клиентов'},
       {key: 'financeExpense', label: 'Расходы', hint: 'Расходы кассы, оплата поставщикам'},
-      {key: 'financeReport', label: 'Прибыль', hint: 'Отчёт по доходам, расходам и прибыли'},
+      {key: 'financeReport', label: 'Статистика', hint: 'Заказы, доходы, долги клиентов, расходы и прибыль'},
       {key: 'financeCategories', label: 'Статьи', hint: 'Справочник статей доходов и расходов'},
       {
         key: 'costPrice',

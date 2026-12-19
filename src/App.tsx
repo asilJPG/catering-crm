@@ -221,7 +221,7 @@ function Navigation() {
             {can.has('financeExpense')
               ? item('Расходы', ArrowUpTrayIcon, '/finance/expenses')
               : null}
-            {can.has('financeReport') ? item('Прибыль', ChartBarIcon, '/finance/report') : null}
+            {can.has('financeReport') ? item('Статистика', ChartBarIcon, '/finance/report') : null}
             {can.has('financeCategories') ? item('Статьи', TagIcon, '/finance/categories') : null}
           </SideNavItem>
         ) : null}

@@ -1,47 +1,5 @@
-import {CURRENCY, FORMAT_LABEL, eventTotals, expensesFor, paidFor} from './format';
+import {FORMAT_LABEL, eventTotals, expensesFor, paidFor} from './format';
 import type {CatalogItem, CateringEvent, Client, EventStatus, FinanceOperation} from './types';
-
-// ── Единицы сумм в статистике ──
-
-export type MoneyUnit = 'sum' | 'thousand' | 'million';
-
-const UNIT_KEY = 'luma-stats-unit';
-
-export const UNIT_OPTIONS: {value: MoneyUnit; label: string}[] = [
-  {value: 'sum', label: CURRENCY},
-  {value: 'thousand', label: `тыс. ${CURRENCY}`},
-  {value: 'million', label: `млн ${CURRENCY}`},
-];
-
-const UNIT_DIVIDER: Record<MoneyUnit, number> = {sum: 1, thousand: 1_000, million: 1_000_000};
-const UNIT_DIGITS: Record<MoneyUnit, number> = {sum: 0, thousand: 1, million: 2};
-
-export function makeFormatter(unit: MoneyUnit) {
-  const number = new Intl.NumberFormat('ru-RU', {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: UNIT_DIGITS[unit],
-  });
-  const label = UNIT_OPTIONS.find(option => option.value === unit)?.label ?? CURRENCY;
-  return (value: number) => `${number.format(value / UNIT_DIVIDER[unit])} ${label}`;
-}
-
-export function readUnit(): MoneyUnit {
-  try {
-    const saved = localStorage.getItem(UNIT_KEY);
-    if (saved === 'sum' || saved === 'thousand' || saved === 'million') return saved;
-  } catch {
-    // localStorage недоступен — показываем в сумах.
-  }
-  return 'sum';
-}
-
-export function saveUnit(unit: MoneyUnit) {
-  try {
-    localStorage.setItem(UNIT_KEY, unit);
-  } catch {
-    // не страшно, просто не запомним выбор
-  }
-}
 
 // ── Слова ──
 

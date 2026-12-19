@@ -596,7 +596,8 @@ const createOperation: Handler = async (token, {row}) =>
     if (!category || category.archived) throw new UserError('Выберите категорию');
     if (category.kind !== row.kind) throw new UserError('Категория не подходит к типу операции');
     if (category.system === 'purchase') throw new UserError('Закупку для склада оформляйте в «Приходе товара»');
-    if (row.eventId && !(await byId(c, SPECS.events, row.eventId))) throw new UserError('Мероприятие не найдено');
+    if (category.system === 'event-payment' && !row.eventId) throw new UserError('Выберите заказ, за который оплата');
+    if (row.eventId && !(await byId(c, SPECS.events, row.eventId))) throw new UserError('Заказ не найден');
     await upsert(c, SPECS.finance, {
       ...row,
       eventId: row.eventId ?? null,
@@ -626,6 +627,7 @@ const updateOperation: Handler = async (token, {id, patch: p}) =>
     const category = await categoryById(c, p.categoryId);
     if (!category || category.archived || category.kind !== op.kind) throw new UserError('Выберите категорию');
     if (category.system === 'purchase') throw new UserError('Закупку для склада оформляйте в «Приходе товара»');
+    if (category.system === 'event-payment' && !p.eventId) throw new UserError('Выберите заказ, за который оплата');
     await patch(c, SPECS.finance, id, {
       date: p.date,
       amount: Math.round(p.amount),

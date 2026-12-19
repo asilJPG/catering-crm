@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useState} from 'react';
+import {useState} from 'react';
 import {useParams} from 'react-router-dom';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Button} from '@astryxdesign/core/Button';
@@ -8,7 +8,6 @@ import {Grid} from '@astryxdesign/core/Grid';
 import {Icon} from '@astryxdesign/core/Icon';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Link} from '@astryxdesign/core/Link';
-import {Selector} from '@astryxdesign/core/Selector';
 import {Table, pixel, proportional} from '@astryxdesign/core/Table';
 import type {TableColumn} from '@astryxdesign/core/Table';
 import {Heading, Text} from '@astryxdesign/core/Text';
@@ -27,20 +26,11 @@ import {
   PAYMENT_METHOD_LABEL,
   formatDate,
   formatDateShort,
+  money,
   posted,
 } from '../lib/format';
-import {
-  COUNTED,
-  UNIT_OPTIONS,
-  guestsWord,
-  makeFormatter,
-  orderRows,
-  orderTotals,
-  ordersWord,
-  readUnit,
-  saveUnit,
-} from '../lib/stats';
-import type {MoneyUnit, OrderRow} from '../lib/stats';
+import {COUNTED, guestsWord, orderRows, orderTotals, ordersWord} from '../lib/stats';
+import type {OrderRow} from '../lib/stats';
 import {useStore} from '../lib/store';
 import type {CateringEvent, Client, FinanceOperation, Order} from '../lib/types';
 import {ClientFields} from './Clients';
@@ -55,11 +45,9 @@ export default function ClientDetail() {
   const {clients, events, catalog, finance, orders, saveClient} = useStore();
   const {can} = useCurrentUser();
   const [period, setPeriod] = useState<Period>(() => periodFor('all'));
-  const [unit, setUnit] = useState<MoneyUnit>(readUnit);
   const [draft, setDraft] = useState<Client | null>(null);
 
-  useEffect(() => saveUnit(unit), [unit]);
-  const fmt = useMemo(() => makeFormatter(unit), [unit]);
+  const fmt = money;
 
   const client = clients.find(row => row.id === clientId);
   if (!client) {
@@ -267,20 +255,11 @@ export default function ClientDetail() {
         </HStack>
       }>
       <Card>
-        <HStack gap={3} vAlign="end" hAlign="between" wrap="wrap">
-          <PeriodPicker
-            value={period}
-            onChange={setPeriod}
-            presets={['all', 'this_month', 'last_month', 'this_year', 'last_year', 'custom']}
-          />
-          <Selector
-            label="Суммы в"
-            width={150}
-            options={UNIT_OPTIONS}
-            value={unit}
-            onChange={value => setUnit(value as MoneyUnit)}
-          />
-        </HStack>
+        <PeriodPicker
+          value={period}
+          onChange={setPeriod}
+          presets={['all', 'this_month', 'last_month', 'this_year', 'last_year', 'custom']}
+        />
       </Card>
 
       <Grid columns={{minWidth: 200, repeat: 'fit'}} gap={4}>

@@ -10,8 +10,10 @@ import {TextInput} from '@astryxdesign/core/TextInput';
 import {
   CURRENCY,
   PAYMENT_METHOD_OPTIONS,
+  eventTotals,
   formatDateShort,
   newId,
+  paidFor,
   todayISO,
 } from '../lib/format';
 import {useStore} from '../lib/store';
@@ -49,7 +51,7 @@ export function OperationDialog({
   eventId?: string;
   onClose: () => void;
 }) {
-  const {financeCategories, events, createOperation, updateOperation} = useStore();
+  const {financeCategories, events, clients, catalog, finance, createOperation, updateOperation} = useStore();
   const categories = useMemo(
     () =>
       financeCategories.filter(
@@ -61,10 +63,27 @@ export function OperationDialog({
     [financeCategories, kind, operation?.categoryId],
   );
 
+  const paymentCategoryId =
+    categories.find(category => category.system === 'event-payment')?.id ??
+    (categories.some(category => category.id === 'cat-event-payment') ? 'cat-event-payment' : '');
   const defaultCategory =
-    kind === 'income' && eventId
-      ? 'cat-event-payment'
+    kind === 'income' && eventId && paymentCategoryId
+      ? paymentCategoryId
       : (categories.find(category => !category.archived)?.id ?? '');
+
+  /** Что подставить в оплату по заказу: клиент, остаток к оплате и основание. */
+  const prefillFor = (id: string | null) => {
+    const event = id ? events.find(row => row.id === id) : undefined;
+    if (!event) return null;
+    const client = clients.find(row => row.id === event.clientId);
+    const paid = paidFor(event.id, finance);
+    const due = Math.max(Math.round(eventTotals(event, catalog, paid).due), 0);
+    return {
+      amount: due > 0 ? due : null,
+      counterparty: client ? [client.name, client.company].filter(Boolean).join(', ') : '',
+      comment: `${paid > 0 ? 'Доплата' : 'Оплата'} по заказу «${event.title}»`,
+    };
+  };
 
   const [draft, setDraft] = useState<Draft>(() =>
     operation
@@ -85,14 +104,18 @@ export function OperationDialog({
           counterparty: '',
           method: 'cash',
           comment: '',
+          ...(kind === 'income' && defaultCategory === paymentCategoryId ? (prefillFor(eventId ?? null) ?? {}) : {}),
         },
   );
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const patch = (changes: Partial<Draft>) => setDraft(prev => ({...prev, ...changes}));
 
+  /** Оплата заказа без заказа не сохраняется: иначе непонятно, кто сколько заплатил. */
+  const needsEvent = kind === 'income' && !!paymentCategoryId && draft.categoryId === paymentCategoryId;
+
   const eventOptions = [
-    {value: NO_EVENT, label: 'Без мероприятия'},
+    ...(needsEvent ? [] : [{value: NO_EVENT, label: 'Без заказа'}]),
     ...[...events]
       .sort((a, b) => b.date.localeCompare(a.date))
       .map(event => ({
@@ -102,7 +125,15 @@ export function OperationDialog({
       })),
   ];
 
-  const isValid = !!draft.date && (draft.amount ?? 0) > 0 && !!draft.categoryId;
+  const isValid = !!draft.date && (draft.amount ?? 0) > 0 && !!draft.categoryId && (!needsEvent || !!draft.eventId);
+
+  // Выбрали заказ для оплаты — подставляем клиента, остаток и основание (поля можно поправить).
+  const chooseEvent = (value: string) => {
+    const id = value === NO_EVENT ? null : value;
+    if (!needsEvent || operation) return patch({eventId: id});
+    const fill = prefillFor(id);
+    patch({eventId: id, ...(fill ?? {})});
+  };
 
   const submit = async () => {
     if (!isValid || isBusy) return;
@@ -187,12 +218,14 @@ export function OperationDialog({
         />
       </HStack>
       <Selector
-        label="Мероприятие"
-        isOptional
+        label="Заказ"
+        isOptional={!needsEvent}
+        isRequired={needsEvent}
         hasSearch
+        placeholder="Выберите заказ"
         options={eventOptions}
-        value={draft.eventId ?? NO_EVENT}
-        onChange={value => patch({eventId: value === NO_EVENT ? null : value})}
+        value={draft.eventId ?? (needsEvent ? '' : NO_EVENT)}
+        onChange={chooseEvent}
       />
       <TextInput
         label={kind === 'income' ? 'От кого' : 'Кому (поставщик, сотрудник)'}

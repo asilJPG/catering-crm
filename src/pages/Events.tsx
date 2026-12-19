@@ -69,7 +69,7 @@ export default function Events() {
       key: 'title',
       header: 'Заказ',
       sortable: true,
-      width: proportional(3, {minWidth: 260}),
+      width: proportional(3, {minWidth: 220}),
       renderCell: event => (
         <VStack gap={0.5}>
           <Link href={`/events/${event.id}`}>{event.title}</Link>
@@ -83,7 +83,7 @@ export default function Events() {
       key: 'date',
       header: 'Дата',
       sortable: true,
-      width: pixel(170),
+      width: pixel(160),
       renderCell: event => (
         <VStack gap={0.5}>
           <Text type="body">
@@ -91,7 +91,7 @@ export default function Events() {
             {eventEnd(event) !== event.date ? ` — ${formatDateShort(eventEnd(event))}` : ''}
           </Text>
           <Text type="supporting" color="secondary">
-            {event.startTime}–{event.endTime}
+            {event.startTime}–{event.endTime} · {event.guests} гост.
           </Text>
         </VStack>
       ),
@@ -100,55 +100,46 @@ export default function Events() {
       key: 'clientId',
       header: 'Клиент',
       sortable: true,
-      width: proportional(2, {minWidth: 160}),
-      renderCell: event => clientName(event.clientId),
-    },
-    ...(can.viewAllEvents
-      ? [
-          {
-            key: 'createdBy',
-            header: 'Менеджер',
-            sortable: true,
-            width: pixel(150),
-            renderCell: event => people.find(person => person.id === event.createdBy)?.name ?? '—',
-          } satisfies TableColumn<CateringEvent>,
-        ]
-      : []),
-    {key: 'guests', header: 'Гости', sortable: true, width: pixel(104), align: 'end'},
-    {
-      key: 'menu',
-      header: 'Меню',
-      width: pixel(160),
-      align: 'end',
-      renderCell: event => {
-        const dishes = event.lines.filter(
-          line => catalog.find(item => item.id === line.itemId)?.kind === 'dish',
-        ).length;
-        return dishes > 0 ? (
-          <VStack gap={0.5}>
-            <Text type="body">{money(eventTotals(event, catalog).byKind.dish)}</Text>
+      width: proportional(2, {minWidth: 150}),
+      renderCell: event => (
+        <VStack gap={0.5}>
+          <Text type="body">{clientName(event.clientId)}</Text>
+          {can.viewAllEvents ? (
             <Text type="supporting" color="secondary">
-              {dishes} блюд
+              менеджер: {people.find(person => person.id === event.createdBy)?.name ?? '—'}
             </Text>
-          </VStack>
-        ) : (
-          '—'
-        );
-      },
+          ) : null}
+        </VStack>
+      ),
     },
     {
       key: 'total',
       header: 'Сумма',
       sortable: true,
-      width: pixel(140),
+      width: pixel(150),
       align: 'end',
-      renderCell: event => money(eventTotals(event, catalog).total),
+      renderCell: event => {
+        const totals = eventTotals(event, catalog);
+        const dishes = event.lines.filter(
+          line => catalog.find(item => item.id === line.itemId)?.kind === 'dish',
+        ).length;
+        return (
+          <VStack gap={0.5}>
+            <Text type="body">{money(totals.total)}</Text>
+            {dishes > 0 ? (
+              <Text type="supporting" color="secondary">
+                меню {money(totals.byKind.dish)}
+              </Text>
+            ) : null}
+          </VStack>
+        );
+      },
     },
     {
       key: 'status',
       header: 'Статус',
       sortable: true,
-      width: pixel(150),
+      width: pixel(140),
       renderCell: event => (
         <Badge variant={EVENT_STATUS[event.status].tone} label={EVENT_STATUS[event.status].label} />
       ),

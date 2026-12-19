@@ -21,6 +21,7 @@ export function TermSelect({
   description,
   value,
   onChange,
+  width = '100%',
 }: {
   type: CatalogTerm['type'];
   kind?: ItemKind;
@@ -28,6 +29,7 @@ export function TermSelect({
   description?: string;
   value: string;
   onChange: (value: string) => void;
+  width?: number | string;
 }) {
   const {catalog, catalogTerms, addCatalogTerm} = useStore();
   const [creating, setCreating] = useState(false);
@@ -88,6 +90,7 @@ export function TermSelect({
   return (
     <Selector
       label={label}
+      width={width}
       description={description}
       placeholder={`Выберите ${type === 'unit' ? 'единицу' : 'папку'}`}
       hasSearch

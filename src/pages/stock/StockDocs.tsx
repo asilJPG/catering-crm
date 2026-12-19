@@ -54,25 +54,24 @@ export default function StockDocs({kind}: {kind: StockDocKind}) {
       key: 'number',
       header: '№',
       sortable: true,
-      width: pixel(100),
+      width: pixel(130),
       renderCell: doc => (
-        <Text type="body" weight="medium" hasStrikethrough={doc.status === 'cancelled'}>
-          {doc.number}
-        </Text>
+        <VStack gap={0.5}>
+          <Text type="body" weight="medium" hasStrikethrough={doc.status === 'cancelled'}>
+            {doc.number}
+          </Text>
+          <Text type="supporting" color="secondary">
+            {formatDateShort(doc.date)}
+          </Text>
+          {doc.status === 'cancelled' ? <Badge variant="neutral" label="Отменён" /> : null}
+        </VStack>
       ),
-    },
-    {
-      key: 'date',
-      header: 'Дата',
-      sortable: true,
-      width: pixel(132),
-      renderCell: doc => formatDateShort(doc.date),
     },
     {
       key: 'lines',
       header: 'Позиции',
       sortable: true,
-      width: proportional(3, {minWidth: 240}),
+      width: proportional(3, {minWidth: 220}),
       renderCell: doc => (
         <VStack gap={0.5}>
           {doc.lines.slice(0, 3).map(line => (
@@ -91,13 +90,13 @@ export default function StockDocs({kind}: {kind: StockDocKind}) {
     {
       key: 'counterparty',
       header: isReceipt ? 'Поставщик' : 'Причина',
-      width: proportional(2, {minWidth: 180}),
+      width: proportional(2, {minWidth: 160}),
       renderCell: doc => (
         <VStack gap={0.5}>
           <Text type="body">{(isReceipt ? doc.counterparty : doc.reason) || '—'}</Text>
           {doc.eventId ? (
             <Link href={`/events/${doc.eventId}`}>
-              {eventTitle.get(doc.eventId) ?? 'Мероприятие'}
+              {eventTitle.get(doc.eventId) ?? 'Заказ'}
             </Link>
           ) : null}
           {doc.comment ? (
@@ -120,13 +119,6 @@ export default function StockDocs({kind}: {kind: StockDocKind}) {
           } satisfies TableColumn<StockDoc>,
         ]
       : []),
-    {
-      key: 'status',
-      header: '',
-      width: pixel(110),
-      renderCell: doc =>
-        doc.status === 'cancelled' ? <Badge variant="neutral" label="Отменён" /> : null,
-    },
     {
       key: 'actions',
       header: '',

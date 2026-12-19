@@ -369,7 +369,7 @@ export default function Catalog({section}: {section: CatalogSection}) {
     {
       key: 'actions',
       header: '',
-      width: pixel(72),
+      width: pixel(96),
       align: 'end',
       renderCell: item => (
         <HStack gap={1} hAlign="end">
@@ -428,7 +428,7 @@ export default function Catalog({section}: {section: CatalogSection}) {
 
       {tab !== 'kits' ? (
         <VStack gap={3}>
-          <HStack gap={2} vAlign="end">
+          <HStack gap={2} vAlign="end" wrap="wrap">
             <Selector
               label="Папка"
               isLabelHidden
@@ -678,7 +678,8 @@ export default function Catalog({section}: {section: CatalogSection}) {
                     />
                   </VStack>
                 ) : (
-                  <HStack gap={3} vAlign="start">
+                  // Цена и единица в сетке: единице всегда хватает места под значение.
+                  <div style={{display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 180px', gap: 12, alignItems: 'start'}}>
                     <NumberInput
                       label="Цена"
                       width="100%"
@@ -690,10 +691,11 @@ export default function Catalog({section}: {section: CatalogSection}) {
                     <TermSelect
                       type="unit"
                       label="Единица"
+                      width="100%"
                       value={draft.unit}
                       onChange={unit => patch({unit})}
                     />
-                  </HStack>
+                  </div>
                 )}
                 {draft.kind === 'dish' ? (
                   <NumberInput

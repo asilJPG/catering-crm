@@ -261,7 +261,7 @@ export function KitsManager({canEdit}: {canEdit: boolean}) {
                   <NumberInput
                     label={`Количество ${index + 1}`}
                     isLabelHidden
-                    width={110}
+                    width={130}
                     min={1}
                     isIntegerOnly
                     hasNumberSteppers

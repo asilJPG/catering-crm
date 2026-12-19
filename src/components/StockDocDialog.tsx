@@ -219,7 +219,7 @@ export function StockDocDialog({
               <NumberInput
                 label={`Количество ${index + 1}`}
                 isLabelHidden
-                width={110}
+                width={150}
                 min={item?.kind === 'product' ? 0.001 : 1}
                 max={!isReceipt && item?.stock !== null && item?.kind !== 'product' ? (item?.stock ?? undefined) : undefined}
                 isIntegerOnly={item?.kind !== 'product'}

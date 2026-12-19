@@ -164,22 +164,23 @@ export default function Orders() {
       key: 'date',
       header: 'Дата',
       sortable: true,
-      width: pixel(140),
-      renderCell: order => formatDateShort(order.date),
-    },
-    {
-      key: 'budget',
-      header: 'Бюджет',
-      sortable: true,
-      width: pixel(142),
-      align: 'end',
-      renderCell: order => (order.budget ? money(order.budget) : '—'),
+      width: pixel(150),
+      renderCell: order => (
+        <VStack gap={0.5}>
+          <Text type="body">{formatDateShort(order.date)}</Text>
+          {order.budget ? (
+            <Text type="supporting" color="secondary">
+              бюджет {money(order.budget)}
+            </Text>
+          ) : null}
+        </VStack>
+      ),
     },
     {
       key: 'status',
       header: 'Статус',
       sortable: true,
-      width: pixel(180),
+      width: pixel(140),
       renderCell: order => (
         <Badge variant={ORDER_STATUS[order.status].tone} label={ORDER_STATUS[order.status].label} />
       ),
@@ -187,15 +188,15 @@ export default function Orders() {
     {
       key: 'actions',
       header: '',
-      width: pixel(225),
+      width: pixel(190),
       align: 'end',
       renderCell: order =>
         order.status === 'converted' && order.eventId ? (
-          <Link href={`/events/${order.eventId}`}>Открыть мероприятие</Link>
+          <Link href={`/events/${order.eventId}`}>Открыть заказ</Link>
         ) : (
           <HStack gap={1} vAlign="center" hAlign="end">
             <Button
-              label="Создать мероприятие"
+              label="Создать заказ"
               size="sm"
               variant={order.status === 'rejected' ? 'secondary' : 'primary'}
               onClick={() => convert(order)}

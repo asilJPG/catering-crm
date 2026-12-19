@@ -107,19 +107,17 @@ export default function Operations({kind}: {kind: MoneyKind}) {
       key: 'number',
       header: '№',
       sortable: true,
-      width: pixel(90),
+      width: pixel(130),
       renderCell: op => (
-        <Text type="body" weight="medium" hasStrikethrough={op.status === 'cancelled'}>
-          {op.number}
-        </Text>
+        <VStack gap={0.5}>
+          <Text type="body" weight="medium" hasStrikethrough={op.status === 'cancelled'}>
+            {op.number}
+          </Text>
+          <Text type="supporting" color="secondary">
+            {formatDateShort(op.date)}
+          </Text>
+        </VStack>
       ),
-    },
-    {
-      key: 'date',
-      header: 'Дата',
-      sortable: true,
-      width: pixel(132),
-      renderCell: op => formatDateShort(op.date),
     },
     {
       key: 'categoryId',
@@ -130,7 +128,7 @@ export default function Operations({kind}: {kind: MoneyKind}) {
     },
     {
       key: 'counterparty',
-      header: kind === 'income' ? 'От кого / мероприятие' : 'Кому / мероприятие',
+      header: kind === 'income' ? 'От кого / заказ' : 'Кому / заказ',
       width: proportional(3, {minWidth: 200}),
       renderCell: op => (
         <VStack gap={0.5}>
@@ -149,39 +147,32 @@ export default function Operations({kind}: {kind: MoneyKind}) {
       ),
     },
     {
-      key: 'method',
-      header: 'Способ',
-      sortable: true,
-      width: pixel(120),
-      renderCell: op => PAYMENT_METHOD_LABEL[op.method],
-    },
-    {
       key: 'amount',
       header: 'Сумма',
       sortable: true,
-      width: pixel(150),
+      width: pixel(160),
       align: 'end',
       renderCell: op => (
-        <Text
-          type="body"
-          weight="semibold"
-          hasTabularNumbers
-          hasStrikethrough={op.status === 'cancelled'}
-        >
-          {money(op.amount)}
-        </Text>
+        <VStack gap={0.5} hAlign="end">
+          <Text
+            type="body"
+            weight="semibold"
+            hasTabularNumbers
+            hasStrikethrough={op.status === 'cancelled'}
+          >
+            {money(op.amount)}
+          </Text>
+          {op.status === 'cancelled' ? (
+            <Badge variant="neutral" label="Отменён" />
+          ) : op.source === 'stock' ? (
+            <Badge variant="info" label="Приход товара" />
+          ) : (
+            <Text type="supporting" color="secondary">
+              {PAYMENT_METHOD_LABEL[op.method]}
+            </Text>
+          )}
+        </VStack>
       ),
-    },
-    {
-      key: 'status',
-      header: '',
-      width: pixel(120),
-      renderCell: op =>
-        op.status === 'cancelled' ? (
-          <Badge variant="neutral" label="Отменён" />
-        ) : op.source === 'stock' ? (
-          <Badge variant="info" label="Приход товара" />
-        ) : null,
     },
     {
       key: 'actions',

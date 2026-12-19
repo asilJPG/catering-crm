@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {Card} from '@astryxdesign/core/Card';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
-import {HStack} from '@astryxdesign/core/Layout';
+import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Link} from '@astryxdesign/core/Link';
 import {Selector} from '@astryxdesign/core/Selector';
 import {
@@ -74,33 +74,29 @@ export default function StockJournal() {
   const columns: TableColumn<Row>[] = [
     {
       key: 'date',
-      header: 'Дата',
+      header: 'Дата и документ',
       sortable: true,
-      width: pixel(132),
-      renderCell: row => formatDateShort(row.date),
-    },
-    {
-      key: 'doc',
-      header: 'Документ',
-      sortable: true,
-      width: pixel(170),
+      width: pixel(180),
       renderCell: row => (
-        <Link href={`/print/stock/${row.doc.id}`}>
-          {STOCK_DOC_LABEL[row.doc.kind]} {row.doc.number}
-        </Link>
+        <VStack gap={0.5}>
+          <Text type="body">{formatDateShort(row.date)}</Text>
+          <Link href={`/print/stock/${row.doc.id}`}>
+            {STOCK_DOC_LABEL[row.doc.kind]} {row.doc.number}
+          </Link>
+        </VStack>
       ),
     },
     {
       key: 'name',
       header: 'Позиция',
       sortable: true,
-      width: proportional(3, {minWidth: 220}),
+      width: proportional(3, {minWidth: 200}),
     },
     {
       key: 'incoming',
       header: 'Приход',
       sortable: true,
-      width: pixel(100),
+      width: pixel(90),
       align: 'end',
       renderCell: row =>
         row.incoming ? (
@@ -115,7 +111,7 @@ export default function StockJournal() {
       key: 'outgoing',
       header: 'Расход',
       sortable: true,
-      width: pixel(100),
+      width: pixel(90),
       align: 'end',
       renderCell: row => (row.outgoing ? `−${row.outgoing}` : '—'),
     },

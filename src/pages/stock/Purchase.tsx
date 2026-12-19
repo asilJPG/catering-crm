@@ -101,12 +101,12 @@ export default function Purchase() {
       sortable: true,
       width: proportional(3, {minWidth: 180}),
     },
-    {key: 'events', header: 'Мероприятий', sortable: true, width: pixel(145), align: 'end'},
+    {key: 'events', header: 'Заказов', sortable: true, width: pixel(100), align: 'end'},
     {
       key: 'need',
       header: 'Нужно всего',
       sortable: true,
-      width: pixel(162),
+      width: pixel(140),
       align: 'end',
       renderCell: r => `${r.need} ${r.unit}`,
     },
@@ -114,7 +114,7 @@ export default function Purchase() {
       key: 'have',
       header: 'На складе',
       sortable: true,
-      width: pixel(152),
+      width: pixel(130),
       align: 'end',
       renderCell: r => `${r.have} ${r.unit}`,
     },
@@ -122,7 +122,7 @@ export default function Purchase() {
       key: 'toBuy',
       header: 'Докупить',
       sortable: true,
-      width: pixel(150),
+      width: pixel(130),
       align: 'end',
       renderCell: r =>
         r.toBuy > 0 ? (

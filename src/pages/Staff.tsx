@@ -177,22 +177,18 @@ export default function Staff() {
     },
     {
       key: 'phone',
-      header: 'Телефон',
+      header: 'Контакты',
       width: pixel(180),
-      renderCell: person => <Link href={`tel:${person.phone.replace(/[^\d+]/g, '')}`}>{person.phone}</Link>,
-    },
-    {
-      key: 'telegram',
-      header: 'Telegram',
-      width: pixel(170),
-      renderCell: person =>
-        person.telegram ? (
-          <Link href={telegramUrl(person.telegram)} isExternalLink>
-            @{person.telegram}
-          </Link>
-        ) : (
-          '—'
-        ),
+      renderCell: person => (
+        <VStack gap={0.5}>
+          <Link href={`tel:${person.phone.replace(/[^\d+]/g, '')}`}>{person.phone}</Link>
+          {person.telegram ? (
+            <Link href={telegramUrl(person.telegram)} isExternalLink>
+              @{person.telegram}
+            </Link>
+          ) : null}
+        </VStack>
+      ),
     },
     {
       key: 'upcoming',

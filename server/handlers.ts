@@ -11,6 +11,7 @@ import {
 } from '../src/lib/format.ts';
 import type {CatalogItem, CateringEvent, StockDoc} from '../src/lib/types.ts';
 import {planUnitFix} from '../src/lib/units.ts';
+import {STAFF_SQL} from './staff-sql.ts';
 import {
   byId,
   can,
@@ -190,6 +191,99 @@ const setPermissions: Handler = async (token, {id, permissions}) =>
     await c.query('update users set permissions = $2 where id = $1', [id, list]);
   });
 
+// ── Персонал на выход ──
+
+/** Таблицы персонала появляются после настройки; до неё раздел просто пустой, остальное работает. */
+async function loadStaffTables(): Promise<{staff: Row[]; eventStaff: Row[]} | null> {
+  try {
+    const [staff, eventStaff] = await Promise.all([
+      query('select * from staff order by name'),
+      query('select * from event_staff order by seq'),
+    ]);
+    return {staff, eventStaff};
+  } catch (error) {
+    if ((error as {code?: string}).code === '42P01') return null; // таблицы ещё нет
+    throw error;
+  }
+}
+
+const STAFF_STATUSES = ['invited', 'going', 'declined'];
+
+/** Ник в Telegram без «@» и ссылки t.me: так его проще сверять, когда подключим бота. */
+const cleanTelegram = (raw: unknown) =>
+  String(raw ?? '')
+    .trim()
+    .replace(/^https?:\/\/(www\.)?t(elegram)?\.me\//i, '')
+    .replace(/^@+/, '')
+    .split(/[/?\s]/)[0]
+    .slice(0, 64);
+
+/** Создать таблицы персонала в базе. Только администратор и только по кнопке. */
+const setupStaff: Handler = async token => {
+  requireAdmin(await userFor(token));
+  await tx(async c => {
+    await c.query(STAFF_SQL);
+  });
+};
+
+const saveStaff: Handler = async (token, {row}) =>
+  tx(async c => {
+    requirePermission(await requireUser(token, c), 'staff');
+    const name = String(row?.name ?? '').trim().replace(/\s+/g, ' ');
+    const phone = String(row?.phone ?? '').trim();
+    if (!name) throw new UserError('Укажите ФИО');
+    if (name.length > 120) throw new UserError('Слишком длинное ФИО');
+    if (phone.replace(/\D/g, '').length < 7) throw new UserError('Укажите телефон');
+    if (typeof row.id !== 'string' || !row.id) throw new UserError('Некорректные данные');
+    const existing = await byId(c, SPECS.staff, row.id);
+    await upsert(c, SPECS.staff, {
+      id: row.id,
+      name,
+      phone: phone.slice(0, 40),
+      telegram: cleanTelegram(row.telegram),
+      positionId: row.positionId || null,
+      note: String(row.note ?? '').trim().slice(0, 500),
+      active: row.active !== false,
+      createdAt: existing ? existing.created_at : todayOnServer(),
+    });
+  });
+
+const removeStaff: Handler = async (token, {id}) =>
+  tx(async c => {
+    requirePermission(await requireUser(token, c), 'staff');
+    const used = await query('select 1 from event_staff where staff_id = $1 limit 1', [id], c);
+    if (used.length > 0) {
+      throw new UserError('Человек уже стоял на заказах. Чтобы не потерять историю, выключите «Работает» вместо удаления');
+    }
+    await c.query('delete from staff where id = $1', [id]);
+  });
+
+/** Поставить человека на мероприятие, сменить его отметку или снять (status = null). */
+const setEventStaff: Handler = async (token, {eventId, staffId, status, positionId}) =>
+  tx(async c => {
+    const user = await requireUser(token, c);
+    requirePermission(user, 'events');
+    const event = await byId(c, SPECS.events, eventId);
+    if (!event) throw new UserError('Мероприятие не найдено');
+    if (!can(user, 'eventsAll') && event.created_by !== user.id) throw new UserError(FOREIGN_EVENT);
+    if (status === null || status === undefined) {
+      await c.query('delete from event_staff where event_id = $1 and staff_id = $2', [eventId, staffId]);
+      return;
+    }
+    if (!STAFF_STATUSES.includes(status)) throw new UserError('Неизвестная отметка');
+    const person = await byId(c, SPECS.staff, staffId);
+    if (!person) throw new UserError('Человек не найден');
+    const current = (await query('select * from event_staff where event_id = $1 and staff_id = $2', [eventId, staffId], c))[0];
+    await upsert(c, SPECS.eventStaff, {
+      id: current?.id ?? `es-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      eventId,
+      staffId,
+      positionId: (positionId === undefined ? current?.position_id ?? person.position_id : positionId) || null,
+      status,
+      updatedAt: new Date().toISOString(),
+    });
+  });
+
 // ── Снимок данных ──
 
 const snapshot: Handler = async token => {
@@ -216,8 +310,10 @@ const snapshot: Handler = async token => {
       query('select * from tasks order by seq desc'),
       query('select * from notes order by seq desc'),
     ]);
+  const staffTables = await loadStaffTables();
   const events = allEvents.map(row => toApp(row));
   const visible = can(user, 'eventsAll') ? events : events.filter(event => event.createdBy === user.id);
+  const visibleIds = new Set(visible.map(event => event.id));
   // Продукты, тех. карты и себестоимость — коммерческая тайна: по отдельным правам.
   const withProducts = (seeProducts ? catalog : catalog.filter(item => item.kind !== 'product')).map(withImage);
   const catalogVisible = seeCost
@@ -236,6 +332,12 @@ const snapshot: Handler = async token => {
       catalogTerms: catalogTerms.map(row => toApp(row)),
       tasks: tasks.map(row => toApp(row)),
       notes: notes.map(row => toApp(row)),
+      staff: staffTables ? staffTables.staff.map(row => toApp(row)) : [],
+      // Менеджер видит только тех, кто стоит на его мероприятиях.
+      eventStaff: staffTables
+        ? staffTables.eventStaff.map(row => toApp(row)).filter(row => visibleIds.has(row.eventId))
+        : [],
+      staffReady: staffTables !== null,
     },
     reservations: reservationsFromEvents(events as unknown as CateringEvent[]),
     people: users.map(toAppUser),
@@ -856,4 +958,8 @@ export const handlers: Record<string, Handler> = {
   removePortfolio,
   createStockDoc,
   cancelStockDoc,
+  setupStaff,
+  saveStaff,
+  removeStaff,
+  setEventStaff,
 };

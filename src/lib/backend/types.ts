@@ -9,6 +9,8 @@ import type {
   NewStockDoc,
   PortfolioItem,
   Reservation,
+  StaffMember,
+  StaffStatus,
   ReturnAct,
   Role,
 } from '../types';
@@ -82,6 +84,13 @@ export interface Backend {
   removePortfolio(id: string): Promise<void>;
   createStockDoc(row: NewStockDoc): Promise<void>;
   cancelStockDoc(id: string): Promise<void>;
+
+  /** Персонал: создать таблицы (только админ, один раз), сохранить и удалить человека. */
+  setupStaff(): Promise<void>;
+  saveStaff(row: StaffMember): Promise<void>;
+  removeStaff(id: string): Promise<void>;
+  /** Поставить человека на мероприятие или сменить отметку; null — снять с мероприятия. */
+  setEventStaff(eventId: string, staffId: string, status: StaffStatus | null, positionId?: string | null): Promise<void>;
 
   /** Смена собственного пароля: нужен текущий. */
   changePassword(current: string, next: string): Promise<void>;

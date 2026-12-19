@@ -17,6 +17,7 @@ import type {TableColumn} from '@astryxdesign/core/Table';
 import {Heading, Text} from '@astryxdesign/core/Text';
 import {PageFrame} from '../components/PageFrame';
 import {EventProductsCard} from '../components/EventProductsCard';
+import {EventStaffCard} from '../components/EventStaffCard';
 import {ReturnActDialog, stockLines} from '../components/ReturnActDialog';
 import {
   EVENT_STATUS,
@@ -293,6 +294,8 @@ export default function EventDetail() {
           </VStack>
         </Card>
       </Grid>
+
+      <EventStaffCard event={event} />
 
       {can.viewFinance ? (
         <Card>

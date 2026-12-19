@@ -26,6 +26,7 @@ export const PERMISSION_KEYS = [
   // Работа
   'tasks',
   'notes',
+  'staff',
   // Склад
   'stock',
   'stockPurchase',
@@ -79,6 +80,11 @@ export const PERMISSION_GROUPS: PermissionGroup[] = [
     items: [
       {key: 'tasks', label: 'Задачи', hint: 'Общий список задач команды'},
       {key: 'notes', label: 'Заметки', hint: 'Общие заметки команды'},
+      {
+        key: 'staff',
+        label: 'Персонал',
+        hint: 'Список официантов, поваров и других, кто выходит на мероприятия',
+      },
     ],
   },
   {

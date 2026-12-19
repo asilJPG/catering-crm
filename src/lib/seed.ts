@@ -498,5 +498,8 @@ export function createSeed(): Database {
     financeCategories: [],
     catalogTerms: [],
     stockDocs: [],
+    staff: [],
+    eventStaff: [],
+    staffReady: false,
   };
 }

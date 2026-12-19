@@ -190,6 +190,35 @@ export type NoteItem = {
   updatedAt: string;
 };
 
+/** Как человек отметился на мероприятие: позвали, выходит, не выходит. */
+export type StaffStatus = 'invited' | 'going' | 'declined';
+
+/** Человек на выход (официант, повар, бармен). Входа в CRM у него нет, это не пользователь системы. */
+export type StaffMember = {
+  id: string;
+  /** ФИО. */
+  name: string;
+  phone: string;
+  /** Ник в Telegram без «@»; пусто — не указан. */
+  telegram: string;
+  /** Должность: позиция каталога «Персонал и услуги» (Официант, Бармен…). */
+  positionId?: string;
+  note: string;
+  /** Выключено — человек больше не работает, в мероприятие его не предлагаем. */
+  active: boolean;
+  createdAt: string;
+};
+
+/** Кто стоит на мероприятии и как отметился. */
+export type EventStaff = {
+  id: string;
+  eventId: string;
+  staffId: string;
+  positionId?: string;
+  status: StaffStatus;
+  updatedAt: string;
+};
+
 export type Database = {
   catalog: CatalogItem[];
   kits: Kit[];
@@ -203,6 +232,11 @@ export type Database = {
   financeCategories: FinanceCategory[];
   catalogTerms: CatalogTerm[];
   stockDocs: StockDoc[];
+  /** Персонал на выход и кто стоит на каком мероприятии. */
+  staff: StaffMember[];
+  eventStaff: EventStaff[];
+  /** Таблицы персонала созданы в базе. false — раздел ещё не настроен администратором. */
+  staffReady: boolean;
 };
 
 // ── Учёт: касса и склад ──

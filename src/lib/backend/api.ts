@@ -112,6 +112,11 @@ export function createApiBackend(base = ''): Backend {
     removePortfolio: id => call('removePortfolio', {id}),
     createStockDoc: (row: NewStockDoc) => call('createStockDoc', {row}),
     cancelStockDoc: id => call('cancelStockDoc', {id}),
+    setupStaff: () => call('setupStaff'),
+    saveStaff: row => call('saveStaff', {row}),
+    removeStaff: id => call('removeStaff', {id}),
+    setEventStaff: (eventId, staffId, status, positionId) =>
+      call('setEventStaff', {eventId, staffId, status, positionId}),
     changePassword: (current, next) => call('changePassword', {current, next}),
     updateProfile: name => call<AppUser>('updateProfile', {name}),
     signOutOthers: async () => (await call<{closed: number}>('signOutOthers')).closed,

@@ -41,6 +41,7 @@ import {
   Squares2X2Icon,
   ClipboardDocumentListIcon,
   FolderIcon,
+  IdentificationIcon,
   ScaleIcon,
   ShoppingBagIcon,
   TagIcon,
@@ -67,6 +68,7 @@ import EventWizard from './pages/EventWizard';
 import CatalogTerms from './pages/CatalogTerms';
 import Catalog from './pages/Catalog';
 import Clients from './pages/Clients';
+import Staff from './pages/Staff';
 import ClientDetail from './pages/ClientDetail';
 import Tasks from './pages/Tasks';
 import Notes from './pages/Notes';
@@ -244,6 +246,7 @@ function Navigation() {
           {can.has('portfolio') ? item('Портфолио сайта', PhotoIcon, '/catalog/portfolio') : null}
         </SideNavItem>
 
+        {can.has('staff') ? item('Персонал', IdentificationIcon, '/staff') : null}
         {can.manageUsers ? item('Сотрудники', KeyIcon, '/users') : null}
         {can.manageUsers ? item('Права доступа', ShieldCheckIcon, '/users/access') : null}
       </SideNavSection>
@@ -373,6 +376,7 @@ function Shell() {
               />
               <Route path="/clients" element={allowed(can.has('clients'), <Clients />)} />
               <Route path="/clients/:clientId" element={allowed(can.has('clients'), <ClientDetail />)} />
+              <Route path="/staff" element={allowed(can.has('staff'), <Staff />)} />
               <Route path="/tasks" element={allowed(can.has('tasks'), <Tasks />)} />
               <Route path="/notes" element={allowed(can.has('notes'), <Notes />)} />
               <Route path="/profile" element={<Profile />} />

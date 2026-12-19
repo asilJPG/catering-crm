@@ -112,6 +112,14 @@ export const SPECS = {
     table: 'portfolio',
     cols: ['id', 'category', 'title', 'image_path', 'hidden', 'created_at'],
   },
+  staff: {
+    table: 'staff',
+    cols: ['id', 'name', 'phone', 'telegram', 'position_id', 'note', 'active', 'created_at'],
+  },
+  eventStaff: {
+    table: 'event_staff',
+    cols: ['id', 'event_id', 'staff_id', 'position_id', 'status', 'updated_at'],
+  },
   stockDocs: {
     table: 'stock_docs',
     cols: ['id', 'number', 'kind', 'date', 'lines', 'counterparty', 'reason', 'comment', 'event_id', 'finance_id', 'status', 'created_by', 'created_at'],

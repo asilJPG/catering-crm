@@ -31,6 +31,8 @@ import type {
   OrderStatus,
   Reservation,
   ReturnAct,
+  StaffMember,
+  StaffStatus,
   TaskItem,
 } from './types';
 import type {OperationPatch, Snapshot} from './backend';
@@ -96,6 +98,16 @@ type Store = Database & {
   createStockDoc: (row: NewStockDoc) => Promise<void>;
   cancelStockDoc: (id: string) => Promise<void>;
   setOrderStatus: (id: string, status: OrderStatus) => void;
+  /** Персонал: всё идёт сразу через сервер, после записи данные перечитываются. */
+  setupStaff: () => Promise<void>;
+  saveStaff: (row: StaffMember) => Promise<void>;
+  removeStaff: (id: string) => Promise<void>;
+  setEventStaff: (
+    eventId: string,
+    staffId: string,
+    status: StaffStatus | null,
+    positionId?: string | null,
+  ) => Promise<void>;
 };
 
 const StoreContext = createContext<Store | null>(null);
@@ -365,6 +377,21 @@ export function StoreProvider({children}: {children: ReactNode}) {
     [serverCall],
   );
 
+  const setupStaff = useCallback(() => serverCall(() => backend.setupStaff()), [serverCall]);
+  const saveStaff = useCallback(
+    (row: StaffMember) => serverCall(() => backend.saveStaff(row)),
+    [serverCall],
+  );
+  const removeStaff = useCallback(
+    (id: string) => serverCall(() => backend.removeStaff(id)),
+    [serverCall],
+  );
+  const setEventStaff = useCallback(
+    (eventId: string, staffId: string, status: StaffStatus | null, positionId?: string | null) =>
+      serverCall(() => backend.setEventStaff(eventId, staffId, status, positionId)),
+    [serverCall],
+  );
+
   const saveOrder = useCallback(
     (order: Order) => update(prev => ({...prev, orders: upsert(prev.orders, order)})),
     [update],
@@ -437,8 +464,20 @@ export function StoreProvider({children}: {children: ReactNode}) {
       fixUnits,
       createStockDoc,
       cancelStockDoc,
+      // Старый сервер (до раздела «Персонал») этих полей не присылает.
+      staff: db.staff ?? [],
+      eventStaff: db.eventStaff ?? [],
+      staffReady: db.staffReady ?? false,
+      setupStaff,
+      saveStaff,
+      removeStaff,
+      setEventStaff,
     };
   }, [
+    setupStaff,
+    saveStaff,
+    removeStaff,
+    setEventStaff,
     createOperation,
     updateOperation,
     cancelOperation,

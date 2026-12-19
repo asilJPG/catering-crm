@@ -4,6 +4,7 @@ import {Card} from '@astryxdesign/core/Card';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {Icon} from '@astryxdesign/core/Icon';
 import {IconButton} from '@astryxdesign/core/IconButton';
+import {VStack} from '@astryxdesign/core/Layout';
 import {Link} from '@astryxdesign/core/Link';
 import {
   Table,
@@ -103,35 +104,43 @@ export default function Clients() {
       key: 'name',
       header: 'Клиент',
       sortable: true,
-      width: proportional(2, {minWidth: 180}),
+      width: proportional(3, {minWidth: 200}),
       renderCell: client => (
-        <Link href={`/clients/${client.id}`}>
-          <Text type="body" weight="medium">
-            {client.name}
-          </Text>
-        </Link>
+        <VStack gap={0.5}>
+          <Link href={`/clients/${client.id}`}>
+            <Text type="body" weight="medium">
+              {client.name}
+            </Text>
+          </Link>
+          {client.company ? (
+            <Text type="supporting" color="secondary">
+              {client.company}
+            </Text>
+          ) : null}
+        </VStack>
       ),
     },
     {
-      key: 'company',
-      header: 'Компания',
+      key: 'phone',
+      header: 'Контакты',
       sortable: true,
-      width: proportional(2, {minWidth: 160}),
-      renderCell: client => client.company || '—',
-    },
-    {key: 'phone', header: 'Телефон', sortable: true, width: pixel(190)},
-    {
-      key: 'email',
-      header: 'Email',
-      sortable: true,
-      width: proportional(2, {minWidth: 180}),
-      renderCell: client => client.email || '—',
+      width: proportional(2, {minWidth: 170}),
+      renderCell: client => (
+        <VStack gap={0.5}>
+          <Text type="body">{client.phone || '—'}</Text>
+          {client.email ? (
+            <Text type="supporting" color="secondary">
+              {client.email}
+            </Text>
+          ) : null}
+        </VStack>
+      ),
     },
     {
       key: 'events',
       header: 'Заказов',
       sortable: true,
-      width: pixel(145),
+      width: pixel(110),
       align: 'end',
       renderCell: client => statsFor(client.id).count,
     },
@@ -139,7 +148,7 @@ export default function Clients() {
       key: 'total',
       header: 'На сумму',
       sortable: true,
-      width: pixel(162),
+      width: pixel(150),
       align: 'end',
       renderCell: client => money(statsFor(client.id).total),
     },
@@ -169,7 +178,7 @@ export default function Clients() {
           {
             key: 'actions',
             header: '',
-            width: pixel(60),
+            width: pixel(56),
             align: 'end',
             renderCell: client => (
               <IconButton

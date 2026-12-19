@@ -111,7 +111,7 @@ function Navigation() {
     isAt('/clients');
   const stockActive = isAt('/stock', true) || isAt('/stock');
   const financeActive = isAt('/finance');
-  const catalogActive = isAt('/catalog');
+  const catalogActive = isAt('/catalog') || isAt('/staff');
 
   return (
     <SideNav
@@ -240,13 +240,13 @@ function Navigation() {
             : null}
           {item('Мебель и посуда', CubeIcon, '/catalog/rental')}
           {item('Персонал и услуги', UserGroupIcon, '/catalog/services')}
+          {can.has('staff') ? item('Персонал', IdentificationIcon, '/staff') : null}
           {item('Комплекты', Squares2X2Icon, '/catalog/kits')}
           {item('Папки каталога', FolderIcon, '/catalog/categories')}
           {item('Единицы измерения', ScaleIcon, '/catalog/units')}
           {can.has('portfolio') ? item('Портфолио сайта', PhotoIcon, '/catalog/portfolio') : null}
         </SideNavItem>
 
-        {can.has('staff') ? item('Персонал', IdentificationIcon, '/staff') : null}
         {can.manageUsers ? item('Сотрудники', KeyIcon, '/users') : null}
         {can.manageUsers ? item('Права доступа', ShieldCheckIcon, '/users/access') : null}
       </SideNavSection>

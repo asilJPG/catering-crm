@@ -69,11 +69,33 @@ export function orderRows(
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Итоги по строкам заказов: сумма по смете, сколько оплачено (не больше сметы) и остаток. */
+/** Итоги по строкам заказов: сумма по смете, сколько оплачено (все оплаты) и остаток. */
 export function orderTotals(rows: OrderRow[]) {
   const total = rows.reduce((s, row) => s + row.total, 0);
-  const paid = rows.reduce((s, row) => s + Math.min(row.paid, row.total), 0);
+  const paid = rows.reduce((s, row) => s + row.paid, 0);
   const due = rows.reduce((s, row) => s + row.due, 0);
   const guests = rows.reduce((s, row) => s + row.guests, 0);
   return {total, paid, due, guests, avgCheck: rows.length > 0 ? total / rows.length : 0};
+}
+
+// ── Расшифровка цифр: из каких документов они сложились ──
+
+/** Адрес документа кассы: журнал доходов или расходов, отфильтрованный до этого документа. */
+export const operationHref = (op: Pick<FinanceOperation, 'id' | 'kind'>) =>
+  `/finance/${op.kind === 'income' ? 'income' : 'expenses'}?doc=${encodeURIComponent(op.id)}`;
+
+/** Журнал доходов по одному заказу. */
+export const eventPaymentsHref = (eventId: string) => `/finance/income?event=${encodeURIComponent(eventId)}`;
+
+/** Карточка позиции каталога: раздел по виду позиции и ?item=<id>, чтобы она сразу открылась. */
+export function catalogItemHref(item: Pick<CatalogItem, 'id' | 'kind'>): string {
+  const section =
+    item.kind === 'dish'
+      ? 'menu'
+      : item.kind === 'product'
+        ? 'products'
+        : item.kind === 'service'
+          ? 'services'
+          : 'rental';
+  return `/catalog/${section}?item=${encodeURIComponent(item.id)}`;
 }

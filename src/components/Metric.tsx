@@ -1,22 +1,42 @@
 import {Card} from '@astryxdesign/core/Card';
-import {VStack} from '@astryxdesign/core/Layout';
+import {ClickableCard} from '@astryxdesign/core/ClickableCard';
+import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Heading, Text} from '@astryxdesign/core/Text';
 
-/** Плитка с цифрой: подпись, значение и пояснение мелким шрифтом. */
-export function Metric({label, value, hint}: {label: string; value: string; hint?: string}) {
-  return (
-    <Card>
-      <VStack gap={1}>
+/**
+ * Плитка с цифрой: подпись, значение и пояснение мелким шрифтом.
+ * С `onClick` плитка нажимается и открывает документы, из которых сложилась цифра.
+ */
+export function Metric({
+  label,
+  value,
+  hint,
+  onClick,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  onClick?: () => void;
+}) {
+  const body = (
+    <VStack gap={1}>
+      <HStack hAlign="between" gap={2}>
         <Text type="label" color="secondary">
           {label}
         </Text>
-        <Heading level={2}>{value}</Heading>
-        {hint ? (
+        {onClick ? (
           <Text type="supporting" color="secondary">
-            {hint}
+            из чего →
           </Text>
         ) : null}
-      </VStack>
-    </Card>
+      </HStack>
+      <Heading level={2}>{value}</Heading>
+      {hint ? (
+        <Text type="supporting" color="secondary">
+          {hint}
+        </Text>
+      ) : null}
+    </VStack>
   );
+  return onClick ? <ClickableCard onClick={onClick}>{body}</ClickableCard> : <Card>{body}</Card>;
 }

@@ -1,5 +1,5 @@
 import {useMemo, useState} from 'react';
-import {useNavigate} from 'react-router-dom';
+import {useNavigate, useSearchParams} from 'react-router-dom';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Button} from '@astryxdesign/core/Button';
@@ -41,9 +41,16 @@ const ALL = 'all';
 export default function Operations({kind}: {kind: MoneyKind}) {
   const {finance, financeCategories, events, cancelOperation} = useStore();
   const navigate = useNavigate();
-  const [month, setMonth] = useState(monthOf(new Date().toISOString()));
+  // Переход из статистики: ?doc=<id> — один документ, ?event=<id> — все документы по заказу.
+  const [params, setParams] = useSearchParams();
+  const docId = params.get('doc');
+  const eventFilter = params.get('event');
+  const linkedDoc = docId ? finance.find(op => op.id === docId) : undefined;
+  const [month, setMonth] = useState(
+    docId || eventFilter ? ALL : monthOf(new Date().toISOString()),
+  );
   const [categoryId, setCategoryId] = useState(ALL);
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(linkedDoc?.number ?? '');
   const [editing, setEditing] = useState<FinanceOperation | 'new' | null>(null);
   const [toCancel, setToCancel] = useState<FinanceOperation | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -57,6 +64,7 @@ export default function Operations({kind}: {kind: MoneyKind}) {
   const needle = query.trim().toLowerCase();
   const rows = finance
     .filter(op => op.kind === kind)
+    .filter(op => !eventFilter || op.eventId === eventFilter)
     .filter(op => month === ALL || monthOf(op.date) === month)
     .filter(op => categoryId === ALL || op.categoryId === categoryId)
     .filter(
@@ -222,6 +230,27 @@ export default function Operations({kind}: {kind: MoneyKind}) {
         />
       }
     >
+      {docId || eventFilter ? (
+        <HStack gap={3} vAlign="center" wrap="wrap">
+          <Text type="body">
+            {eventFilter
+              ? `Документы по заказу «${eventTitle.get(eventFilter) ?? 'заказ'}»`
+              : linkedDoc
+                ? `Документ ${linkedDoc.number}`
+                : 'Документ не найден'}
+          </Text>
+          <Button
+            label="Показать все"
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setParams({});
+              setQuery('');
+              setMonth(monthOf(new Date().toISOString()));
+            }}
+          />
+        </HStack>
+      ) : null}
       <HStack gap={3} wrap="wrap" vAlign="end">
         <Selector
           label="Период"

@@ -13,6 +13,8 @@ import type {TableColumn} from '@astryxdesign/core/Table';
 import {Heading, Text} from '@astryxdesign/core/Text';
 import {ArrowLeftIcon, PencilSquareIcon} from '@heroicons/react/24/outline';
 import {FormDialog} from '../components/FormDialog';
+import {DrillDialog} from '../components/DrillDialog';
+import type {Drill, DrillRow} from '../components/DrillDialog';
 import {Metric} from '../components/Metric';
 import {PageFrame} from '../components/PageFrame';
 import {PeriodPicker, inPeriod, periodFor} from '../components/PeriodPicker';
@@ -29,7 +31,7 @@ import {
   money,
   posted,
 } from '../lib/format';
-import {COUNTED, guestsWord, orderRows, orderTotals, ordersWord} from '../lib/stats';
+import {COUNTED, guestsWord, operationHref, orderRows, orderTotals, ordersWord} from '../lib/stats';
 import type {OrderRow} from '../lib/stats';
 import {useStore} from '../lib/store';
 import type {CateringEvent, Client, FinanceOperation, Order} from '../lib/types';
@@ -46,6 +48,7 @@ export default function ClientDetail() {
   const {can} = useCurrentUser();
   const [period, setPeriod] = useState<Period>(() => periodFor('all'));
   const [draft, setDraft] = useState<Client | null>(null);
+  const [drill, setDrill] = useState<Drill | null>(null);
 
   const fmt = money;
 
@@ -110,6 +113,19 @@ export default function ClientDetail() {
   const payments = posted(finance)
     .filter(op => op.kind === 'income' && op.eventId && eventIds.has(op.eventId) && inPeriod(period, op.date))
     .sort((a, b) => b.date.localeCompare(a.date));
+
+  // Оплаты по заказам, которые вошли в цифры (по любой дате оплаты).
+  const countedIds = new Set(counted.map(event => event.id));
+  const orderPayments = posted(finance)
+    .filter(op => op.kind === 'income' && op.eventId && countedIds.has(op.eventId))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const orderDrillRow = (row: OrderRow, amount: number | null): DrillRow => ({
+    id: row.id,
+    title: row.title,
+    details: [formatDateShort(row.date), row.format, `${row.guests} ${guestsWord(row.guests)}`].filter(Boolean).join(' · '),
+    amount,
+    href: `/events/${row.id}`,
+  });
 
   // Онлайн-заявки этого клиента: по его заказам или по номеру телефона.
   const phone = digits(client.phone);
@@ -191,9 +207,9 @@ export default function ClientDetail() {
       width: proportional(3, {minWidth: 200}),
       renderCell: op => (
         <VStack gap={0.5}>
-          <Text type="body">
+          <Link href={operationHref(op)}>
             {formatDate(op.date)} · {PAYMENT_METHOD_LABEL[op.method]}
-          </Text>
+          </Link>
           <Text type="supporting" color="secondary">
             {[op.number, op.eventId ? eventTitle.get(op.eventId) : ''].filter(Boolean).join(' · ')}
           </Text>
@@ -265,19 +281,65 @@ export default function ClientDetail() {
           label="Заказов"
           value={String(counted.length)}
           hint={`${totals.guests} ${guestsWord(totals.guests)} · последний: ${lastHint(lastOrder)}`}
+          onClick={() =>
+            setDrill({
+              title: `Заказов: ${counted.length}`,
+              explain: 'Подтверждённые, идущие и проведённые заказы клиента за период.',
+              rows: rows.map(row => orderDrillRow(row, null)),
+            })
+          }
         />
         <Metric
           label="Сумма заказов"
           value={fmt(totals.total)}
           hint={counted.length > 0 ? `средний чек ${fmt(totals.avgCheck)}` : undefined}
+          onClick={() =>
+            setDrill({
+              title: 'Сумма заказов',
+              explain: 'Сумма смет этих заказов.',
+              rows: rows.map(row => orderDrillRow(row, row.total)),
+              total: totals.total,
+            })
+          }
         />
         {can.viewMoney ? (
           <>
-            <Metric label="Оплатил" value={fmt(totals.paid)} hint={`по ${counted.length} ${ordersWord(counted.length)}`} />
-            <Metric label="Должен" value={fmt(totals.due)} hint={totals.due > 0 ? 'осталось оплатить' : 'долгов нет'} />
+            <Metric
+              label="Оплатил"
+              value={fmt(totals.paid)}
+              hint={`по ${counted.length} ${ordersWord(counted.length)}`}
+              onClick={() =>
+                setDrill({
+                  title: 'Оплатил',
+                  explain: 'Все проведённые оплаты по этим заказам.',
+                  rows: orderPayments.map(op => ({
+                    id: op.id,
+                    title: `${op.number} · ${eventTitle.get(op.eventId ?? '') ?? 'заказ'}`,
+                    details: [formatDateShort(op.date), PAYMENT_METHOD_LABEL[op.method]].join(' · '),
+                    amount: op.amount,
+                    href: operationHref(op),
+                  })),
+                  total: orderPayments.reduce((s, op) => s + op.amount, 0),
+                })
+              }
+            />
+            <Metric
+              label="Должен"
+              value={fmt(totals.due)}
+              hint={totals.due > 0 ? 'осталось оплатить' : 'долгов нет'}
+              onClick={() =>
+                setDrill({
+                  title: 'Должен',
+                  explain: 'Заказы, по которым оплачено меньше сметы.',
+                  rows: rows.filter(row => row.due > 0).map(row => orderDrillRow(row, row.due)),
+                  total: totals.due,
+                })
+              }
+            />
           </>
         ) : null}
       </Grid>
+      <DrillDialog drill={drill} onClose={() => setDrill(null)} />
       {firstOrder ? (
         <Text type="supporting" color="secondary">
           Клиент с {formatDate(firstOrder.date)}.

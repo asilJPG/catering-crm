@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {useSearchParams} from 'react-router-dom';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Banner} from '@astryxdesign/core/Banner';
@@ -101,10 +102,14 @@ export default function Catalog({section}: {section: CatalogSection}) {
     useStore();
   const today = todayISO();
   const {can} = useCurrentUser();
-  const [tab, setTab] = useState<ItemKind | 'kits'>(config.kinds[0] ?? 'kits');
+  // ?item=<id> — открыть карточку позиции сразу (переход со справочника единиц).
+  const [params] = useSearchParams();
+  const linked = catalog.find(item => item.id === params.get('item'));
+  const linkedHere = linked && config.kinds.includes(linked.kind) ? linked : null;
+  const [tab, setTab] = useState<ItemKind | 'kits'>(linkedHere?.kind ?? config.kinds[0] ?? 'kits');
   const kind: ItemKind = tab === 'kits' ? 'furniture' : tab;
   const [query, setQuery] = useState('');
-  const [draft, setDraft] = useState<CatalogItem | null>(null);
+  const [draft, setDraft] = useState<CatalogItem | null>(linkedHere);
   const [toRemove, setToRemove] = useState<CatalogItem | null>(null);
 
   const [cardTab, setCardTab] = useState<'main' | 'techcard' | 'method'>('main');

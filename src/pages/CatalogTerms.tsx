@@ -7,6 +7,7 @@ import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {Grid} from '@astryxdesign/core/Grid';
 import {Icon} from '@astryxdesign/core/Icon';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
+import {Link} from '@astryxdesign/core/Link';
 import {MoreMenu} from '@astryxdesign/core/MoreMenu';
 import {
   Table,
@@ -22,6 +23,9 @@ import {PlusIcon} from '@heroicons/react/24/outline';
 import {FormDialog} from '../components/FormDialog';
 import {PageFrame} from '../components/PageFrame';
 import {UnitFixCard} from '../components/UnitFixCard';
+import {DrillDialog} from '../components/DrillDialog';
+import type {Drill} from '../components/DrillDialog';
+import {catalogItemHref} from '../lib/stats';
 import {useCurrentUser} from '../lib/auth';
 import {KIND_LABEL, KIND_ORDER, termNames} from '../lib/format';
 import {useStore} from '../lib/store';
@@ -41,6 +45,25 @@ export default function CatalogTerms({type}: {type: CatalogTerm['type']}) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [toRemove, setToRemove] = useState<(Target & {name: string}) | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [drill, setDrill] = useState<Drill | null>(null);
+
+  /** Какие позиции относятся к единице или папке — каждая открывается по нажатию. */
+  const showItems = (name: string, kind?: ItemKind) => {
+    const items = catalog
+      .filter(item => (type === 'unit' ? item.unit === name : item.kind === kind && item.category === name))
+      .sort((a, b) => a.name.localeCompare(b.name, 'ru'));
+    setDrill({
+      title: type === 'unit' ? `Единица «${name}»: ${items.length}` : `Папка «${name}»: ${items.length}`,
+      explain: 'Позиции каталога. Нажмите на название, чтобы открыть карточку.',
+      rows: items.map(item => ({
+        id: item.id,
+        title: item.name,
+        details: type === 'unit' ? `${KIND_LABEL[item.kind]} · ${item.category}` : item.unit,
+        amount: null,
+        href: catalogItemHref(item),
+      })),
+    });
+  };
 
   const rowsFor = (kind?: ItemKind): Row[] =>
     termNames(catalog, catalogTerms, type, kind).map(name => ({
@@ -71,13 +94,24 @@ export default function CatalogTerms({type}: {type: CatalogTerm['type']}) {
       sortable: true,
       header: type === 'unit' ? 'Единица' : 'Папка',
       width: proportional(3, {minWidth: 160}),
-      renderCell: row => (
-        <Text type="body" weight="medium">
-          {row.name}
-        </Text>
-      ),
+      renderCell: row =>
+        row.count > 0 ? (
+          <Link onClick={() => showItems(row.name, kind)}>{row.name}</Link>
+        ) : (
+          <Text type="body" weight="medium">
+            {row.name}
+          </Text>
+        ),
     },
-    {key: 'count', header: 'Позиций', sortable: true, width: pixel(125), align: 'end'},
+    {
+      key: 'count',
+      header: 'Позиций',
+      sortable: true,
+      width: pixel(125),
+      align: 'end',
+      renderCell: row =>
+        row.count > 0 ? <Link onClick={() => showItems(row.name, kind)}>{String(row.count)}</Link> : '0',
+    },
     ...(can.has('catalogTerms')
       ? [
           {
@@ -204,6 +238,7 @@ export default function CatalogTerms({type}: {type: CatalogTerm['type']}) {
           if (target) void run(() => removeCatalogTerm(target.type, target.kind, target.name));
         }}
       />
+      <DrillDialog drill={drill} onClose={() => setDrill(null)} />
     </PageFrame>
   );
 }

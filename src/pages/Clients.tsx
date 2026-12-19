@@ -4,6 +4,7 @@ import {Card} from '@astryxdesign/core/Card';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {Icon} from '@astryxdesign/core/Icon';
 import {IconButton} from '@astryxdesign/core/IconButton';
+import {Link} from '@astryxdesign/core/Link';
 import {
   Table,
   pixel,
@@ -98,9 +99,11 @@ export default function Clients() {
       sortable: true,
       width: proportional(2, {minWidth: 180}),
       renderCell: client => (
-        <Text type="body" weight="medium">
-          {client.name}
-        </Text>
+        <Link href={`/clients/${client.id}`}>
+          <Text type="body" weight="medium">
+            {client.name}
+          </Text>
+        </Link>
       ),
     },
     {
@@ -120,7 +123,7 @@ export default function Clients() {
     },
     {
       key: 'events',
-      header: 'Мероприятий',
+      header: 'Заказов',
       sortable: true,
       width: pixel(145),
       align: 'end',
@@ -164,7 +167,7 @@ export default function Clients() {
   return (
     <PageFrame
       title="Клиенты"
-      subtitle="База заказчиков и история их мероприятий"
+      subtitle="База заказчиков. Нажмите на имя, чтобы открыть историю и статистику клиента"
       actions={
         <Button
           label="Новый клиент"

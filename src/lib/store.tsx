@@ -91,6 +91,8 @@ type Store = Database & {
     kind: ItemKind | undefined,
     name: string,
   ) => Promise<void>;
+  /** Единицы: блюда — «порц.», напитки — «л», продукты из тех. карт — «кг». */
+  fixUnits: () => Promise<void>;
   createStockDoc: (row: NewStockDoc) => Promise<void>;
   cancelStockDoc: (id: string) => Promise<void>;
   setOrderStatus: (id: string, status: OrderStatus) => void;
@@ -350,6 +352,10 @@ export function StoreProvider({children}: {children: ReactNode}) {
       serverCall(() => backend.removeCatalogTerm(type, kind, name)),
     [serverCall],
   );
+  const fixUnits = useCallback(
+    () => serverCall(() => backend.fixUnits().then(() => undefined)),
+    [serverCall],
+  );
   const createStockDoc = useCallback(
     (row: NewStockDoc) => serverCall(() => backend.createStockDoc(row)),
     [serverCall],
@@ -428,6 +434,7 @@ export function StoreProvider({children}: {children: ReactNode}) {
       addCatalogTerm,
       renameCatalogTerm,
       removeCatalogTerm,
+      fixUnits,
       createStockDoc,
       cancelStockDoc,
     };
@@ -440,6 +447,7 @@ export function StoreProvider({children}: {children: ReactNode}) {
     addCatalogTerm,
     renameCatalogTerm,
     removeCatalogTerm,
+    fixUnits,
     createStockDoc,
     cancelStockDoc,
     db,

@@ -74,6 +74,8 @@ export interface Backend {
     kind: ItemKind | undefined,
     name: string,
   ): Promise<void>;
+  /** Блюда — «порц.», напитки — «л», продукты из тех. карт — «кг» (см. `planUnitFix`). */
+  fixUnits(): Promise<{changed: number; skipped: number; removedTerms: number}>;
   /** Портфолио лендинга. Новое фото передаётся data URL в `image`; у существующего `image` не шлём. */
   listPortfolio(): Promise<PortfolioItem[]>;
   savePortfolio(row: Pick<PortfolioItem, 'id' | 'category' | 'title' | 'hidden'> & {image?: string}): Promise<void>;

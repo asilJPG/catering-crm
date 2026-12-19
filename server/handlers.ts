@@ -10,6 +10,7 @@ import {
   techCardWrittenOff,
 } from '../src/lib/format.ts';
 import type {CatalogItem, CateringEvent, StockDoc} from '../src/lib/types.ts';
+import {planUnitFix} from '../src/lib/units.ts';
 import {
   byId,
   can,
@@ -494,6 +495,41 @@ const removeCatalogTerm: Handler = async (token, {type, kind, name}) =>
     if (term) await c.query('delete from catalog_terms where seq = $1', [term.seq]);
   });
 
+/**
+ * Порядок в единицах измерения (см. `planUnitFix`): блюда — «порц.», напитки — «л»,
+ * продукты из тех. карт — «кг». Один раз и целиком в транзакции; возвращает, что поменялось.
+ */
+const fixUnits: Handler = async token =>
+  tx(async c => {
+    const user = await requireUser(token, c);
+    requirePermission(user, 'catalogTerms');
+    requirePermission(user, catalogPermissionFor('dish'));
+    requirePermission(user, catalogPermissionFor('product'));
+    const items = (await query('select id, kind, category, name, unit, tech_card from catalog order by seq', [], c)).map(row => ({
+      id: row.id,
+      kind: row.kind,
+      category: row.category,
+      name: row.name,
+      unit: row.unit,
+      techCard: row.tech_card ?? undefined,
+    }));
+    const terms = (await query('select type, name from catalog_terms', [], c)) as {type: 'unit' | 'category'; name: string}[];
+    const plan = planUnitFix(items, terms);
+    for (const change of plan.changes) {
+      if (change.convert) {
+        await c.query(
+          'update catalog set unit = $2, stock = case when stock is null then null else round((stock / 1000)::numeric, 3)::double precision end, cost_price = case when cost_price is null then null else cost_price * 1000 end where id = $1',
+          [change.id, change.to],
+        );
+      } else {
+        await c.query('update catalog set unit = $2 where id = $1', [change.id, change.to]);
+      }
+    }
+    for (const name of plan.unusedTerms) await c.query("delete from catalog_terms where type = 'unit' and name = $1", [name]);
+    for (const name of plan.missingTerms) await c.query("insert into catalog_terms (type, kind, name) values ('unit', null, $1)", [name]);
+    return {changed: plan.changes.length, skipped: plan.skipped.length, removedTerms: plan.unusedTerms.length};
+  });
+
 // ── Портфолио для лендинга ──
 
 export const PORTFOLIO_CATEGORIES = [
@@ -812,6 +848,7 @@ export const handlers: Record<string, Handler> = {
   addCatalogTerm,
   renameCatalogTerm,
   removeCatalogTerm,
+  fixUnits,
   listPortfolio,
   savePortfolio,
   removePortfolio,

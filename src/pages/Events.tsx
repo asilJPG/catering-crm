@@ -67,7 +67,7 @@ export default function Events() {
   const columns: TableColumn<CateringEvent>[] = [
     {
       key: 'title',
-      header: 'Мероприятие',
+      header: 'Заказ',
       sortable: true,
       width: proportional(3, {minWidth: 260}),
       renderCell: event => (
@@ -157,15 +157,15 @@ export default function Events() {
 
   return (
     <PageFrame
-      title={can.viewAllEvents ? 'Мероприятия' : 'Мои мероприятия'}
+      title={can.viewAllEvents ? 'Все заказы' : 'Мои заказы'}
       subtitle={
         can.viewAllEvents
-          ? 'Все события с меню, мебелью, персоналом и сметой'
-          : 'Мероприятия, которые вы создали'
+          ? 'Все заказы с меню, мебелью, персоналом и сметой'
+          : 'Заказы, которые вы создали'
       }
       actions={
         <Button
-          label="Новое мероприятие"
+          label="Новый заказ"
           variant="primary"
           href="/events/new"
           icon={<Icon icon={PlusIcon} size="sm" />}
@@ -206,8 +206,8 @@ export default function Events() {
         ) : (
           <EmptyState
             title="Ничего не найдено"
-            description="Измените фильтры или создайте новое мероприятие."
-            actions={<Button label="Новое мероприятие" variant="secondary" href="/events/new" />}
+            description="Измените фильтры или создайте новый заказ."
+            actions={<Button label="Новый заказ" variant="secondary" href="/events/new" />}
           />
         )}
       </Card>

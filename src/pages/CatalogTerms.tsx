@@ -21,6 +21,7 @@ import {TextInput} from '@astryxdesign/core/TextInput';
 import {PlusIcon} from '@heroicons/react/24/outline';
 import {FormDialog} from '../components/FormDialog';
 import {PageFrame} from '../components/PageFrame';
+import {UnitFixCard} from '../components/UnitFixCard';
 import {useCurrentUser} from '../lib/auth';
 import {KIND_LABEL, KIND_ORDER, termNames} from '../lib/format';
 import {useStore} from '../lib/store';
@@ -146,6 +147,7 @@ export default function CatalogTerms({type}: {type: CatalogTerm['type']}) {
       }
     >
       {error ? <Banner status="error" title={error} /> : null}
+      {isUnit && can.has('catalogTerms') ? <UnitFixCard /> : null}
       {isUnit ? (
         section('Все единицы')
       ) : (

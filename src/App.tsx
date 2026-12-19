@@ -67,6 +67,7 @@ import EventWizard from './pages/EventWizard';
 import CatalogTerms from './pages/CatalogTerms';
 import Catalog from './pages/Catalog';
 import Clients from './pages/Clients';
+import ClientDetail from './pages/ClientDetail';
 import Tasks from './pages/Tasks';
 import Notes from './pages/Notes';
 import Categories from './pages/finance/Categories';
@@ -185,7 +186,7 @@ function Navigation() {
           ) : null}
           {can.has('events') ? (
             <SideNavItem
-              label={can.viewAllEvents ? 'Мероприятия' : 'Мои мероприятия'}
+              label={can.viewAllEvents ? 'Все заказы' : 'Мои заказы'}
               icon={CalendarDaysIcon}
               href="/events"
               isSelected={isAt('/events') && pathname !== '/events/new'}
@@ -371,6 +372,7 @@ function Shell() {
                 element={allowed(can.has('financeCategories'), <Categories />)}
               />
               <Route path="/clients" element={allowed(can.has('clients'), <Clients />)} />
+              <Route path="/clients/:clientId" element={allowed(can.has('clients'), <ClientDetail />)} />
               <Route path="/tasks" element={allowed(can.has('tasks'), <Tasks />)} />
               <Route path="/notes" element={allowed(can.has('notes'), <Notes />)} />
               <Route path="/profile" element={<Profile />} />

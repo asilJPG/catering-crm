@@ -106,6 +106,7 @@ export function createApiBackend(base = ''): Backend {
       call('renameCatalogTerm', {type, kind, from, to}),
     removeCatalogTerm: (type: CatalogTerm['type'], kind: ItemKind | undefined, name: string) =>
       call('removeCatalogTerm', {type, kind, name}),
+    fixUnits: () => call<{changed: number; skipped: number; removedTerms: number}>('fixUnits'),
     listPortfolio: () => call<PortfolioItem[]>('listPortfolio'),
     savePortfolio: row => call('savePortfolio', row),
     removePortfolio: id => call('removePortfolio', {id}),

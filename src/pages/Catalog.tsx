@@ -40,6 +40,7 @@ import {FormDialog} from '../components/FormDialog';
 import {KitsManager} from '../components/KitsManager';
 import {RoleStaffDialog} from '../components/RoleStaffDialog';
 import {PageFrame} from '../components/PageFrame';
+import {RowClickArea, RowMarker} from '../components/RowClick';
 import {useCurrentUser} from '../lib/auth';
 import {
   CURRENCY,
@@ -254,6 +255,7 @@ export default function Catalog({section}: {section: CatalogSection}) {
         }
         return (
           <VStack gap={0}>
+            <RowMarker id={item.id} />
             {kind === 'service' ? (
               <Link label={`Кто работает: ${item.name}`} onClick={() => setRoleView(item)}>
                 <Text type="body" weight="medium">
@@ -486,13 +488,26 @@ export default function Catalog({section}: {section: CatalogSection}) {
           </HStack>
           <Card padding={0}>
             {visible.length > 0 ? (
-              <Table
-                data={sortedData}
-                columns={columns.filter(column => canEdit || column.key !== 'actions')}
-                plugins={{sort: sortPlugin}}
-                idKey="id"
-                hasHover
-              />
+              <RowClickArea
+                // «Персонал и услуги» не открываем по строке: там у должностей своё нажатие.
+                onRowClick={
+                  canEdit && section !== 'services'
+                    ? id => {
+                        const item = catalog.find(row => row.id === id);
+                        if (!item) return;
+                        setCardTab('main');
+                        setDraft(item);
+                      }
+                    : undefined
+                }>
+                <Table
+                  data={sortedData}
+                  columns={columns.filter(column => canEdit || column.key !== 'actions')}
+                  plugins={{sort: sortPlugin}}
+                  idKey="id"
+                  hasHover
+                />
+              </RowClickArea>
             ) : (
               <EmptyState
                 title="Позиций нет"

@@ -131,3 +131,8 @@ body,
   border-color: var(--color-border-accent, var(--color-background-accent));
   background: var(--color-background-muted);
 }
+
+/* Таблицы, где строка открывается нажатием (RowClickArea). */
+.row-click tbody tr:has([data-row-id]) {
+  cursor: pointer;
+}

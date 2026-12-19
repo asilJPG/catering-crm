@@ -28,6 +28,7 @@ import {fileToDataUrl} from '../lib/image';
 import {useStore} from '../lib/store';
 import type {Kit} from '../lib/types';
 import {FormDialog} from './FormDialog';
+import {RowClickArea, RowMarker} from './RowClick';
 
 export function kitContents(kit: Kit, names: Map<string, string>): string {
   return kit.items.map(entry => `${names.get(entry.itemId) ?? '—'} × ${entry.qty}`).join(', ');
@@ -103,6 +104,7 @@ export function KitsManager({canEdit}: {canEdit: boolean}) {
       width: proportional(2, {minWidth: 200}),
       renderCell: kit => (
         <VStack gap={0.5}>
+          <RowMarker id={kit.id} />
           <Text type="body" weight="medium">
             {kit.name}
           </Text>
@@ -177,13 +179,23 @@ export function KitsManager({canEdit}: {canEdit: boolean}) {
 
       <Card padding={0}>
         {kits.length > 0 ? (
-          <Table
-            data={sortedData}
-            columns={columns}
-            plugins={{sort: sortPlugin}}
-            idKey="id"
-            hasHover
-          />
+          <RowClickArea
+            onRowClick={
+              canEdit
+                ? id => {
+                    const kit = kits.find(row => row.id === id);
+                    if (kit) setDraft(kit);
+                  }
+                : undefined
+            }>
+            <Table
+              data={sortedData}
+              columns={columns}
+              plugins={{sort: sortPlugin}}
+              idKey="id"
+              hasHover
+            />
+          </RowClickArea>
         ) : (
           <EmptyState
             title="Комплектов пока нет"

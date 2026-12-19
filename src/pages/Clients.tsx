@@ -18,7 +18,8 @@ import {TextInput} from '@astryxdesign/core/TextInput';
 import {PencilSquareIcon, PlusIcon} from '@heroicons/react/24/outline';
 import {FormDialog} from '../components/FormDialog';
 import {PageFrame} from '../components/PageFrame';
-import {eventTotals, money, newId} from '../lib/format';
+import {eventTotals, money, newId, paidFor} from '../lib/format';
+import {COUNTED} from '../lib/stats';
 import {useCurrentUser} from '../lib/auth';
 import {useStore} from '../lib/store';
 import type {Client} from '../lib/types';
@@ -71,7 +72,7 @@ export function ClientFields({
 }
 
 export default function Clients() {
-  const {clients, events, catalog, saveClient} = useStore();
+  const {clients, events, catalog, finance, saveClient} = useStore();
   const {can} = useCurrentUser();
   const [draft, setDraft] = useState<Client | null>(null);
 
@@ -80,6 +81,10 @@ export default function Clients() {
     return {
       count: own.length,
       total: own.reduce((sum, event) => sum + eventTotals(event, catalog).total, 0),
+      // Долг: по подтверждённым и проведённым заказам — сумма по смете минус все оплаты.
+      due: own
+        .filter(event => COUNTED.includes(event.status))
+        .reduce((sum, event) => sum + Math.max(eventTotals(event, catalog, paidFor(event.id, finance)).due, 0), 0),
     };
   };
 
@@ -88,6 +93,7 @@ export default function Clients() {
     comparators: {
       events: (a, b) => statsFor(a.id).count - statsFor(b.id).count,
       total: (a, b) => statsFor(a.id).total - statsFor(b.id).total,
+      due: (a, b) => statsFor(a.id).due - statsFor(b.id).due,
     },
   });
   const sortPlugin = useTableSortable<Client>(sortConfig);
@@ -137,6 +143,27 @@ export default function Clients() {
       align: 'end',
       renderCell: client => money(statsFor(client.id).total),
     },
+    ...(can.viewMoney
+      ? [
+          {
+            key: 'due',
+            header: 'Долг',
+            sortable: true,
+            width: pixel(150),
+            align: 'end',
+            renderCell: client => {
+              const due = statsFor(client.id).due;
+              return due > 0 ? (
+                <Text type="body" weight="semibold" hasTabularNumbers>
+                  {money(due)}
+                </Text>
+              ) : (
+                '—'
+              );
+            },
+          } satisfies TableColumn<Client>,
+        ]
+      : []),
     ...(can.editClients
       ? [
           {

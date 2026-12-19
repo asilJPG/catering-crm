@@ -1,6 +1,5 @@
 import {DateInput} from '@astryxdesign/core/DateInput';
 import type {DateInputProps} from '@astryxdesign/core/DateInput';
-import {HStack} from '@astryxdesign/core/Layout';
 import {Selector} from '@astryxdesign/core/Selector';
 import {toISODate} from '../lib/format';
 
@@ -105,17 +104,26 @@ export function PeriodPicker({
   };
 
   return (
-    <HStack gap={2} vAlign="end" wrap="wrap">
+    // Сетка: на широком экране три поля в ряд, на узком — друг под другом, без наездов.
+    <div
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))',
+        gap: 12,
+        alignItems: 'end',
+        width: '100%',
+        maxWidth: 680,
+      }}>
       <Selector
         label="За период"
-        width={200}
+        width="100%"
         options={presets.map(preset => ({value: preset, label: PRESET_LABEL[preset]}))}
         value={value.preset}
         onChange={preset => choose(preset as PeriodPreset)}
       />
       <DateInput
         label="с"
-        width={170}
+        width="100%"
         weekStartsOn="mon"
         value={value.from as ISODate}
         onChange={date => {
@@ -124,13 +132,13 @@ export function PeriodPicker({
       />
       <DateInput
         label="по"
-        width={170}
+        width="100%"
         weekStartsOn="mon"
         value={value.to as ISODate}
         onChange={date => {
           if (date) setTo(date);
         }}
       />
-    </HStack>
+    </div>
   );
 }

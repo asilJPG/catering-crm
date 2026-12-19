@@ -71,9 +71,7 @@ export default function FinanceReport() {
 
   return (
     <PageFrame title="Статистика" subtitle="Сколько заказов, на какую сумму, сколько заплатили и сколько должны">
-      <Card>
-        <PeriodPicker value={period} onChange={setPeriod} />
-      </Card>
+      <PeriodPicker value={period} onChange={setPeriod} />
 
       <Grid columns={{minWidth: 200, repeat: 'fit'}} gap={4}>
         <Metric label="Заказов" value={String(rows.length)} hint={`${totals.guests} ${guestsWord(totals.guests)}`} />

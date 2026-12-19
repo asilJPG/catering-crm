@@ -254,13 +254,11 @@ export default function ClientDetail() {
           ) : null}
         </HStack>
       }>
-      <Card>
-        <PeriodPicker
-          value={period}
-          onChange={setPeriod}
-          presets={['all', 'this_month', 'last_month', 'this_year', 'last_year', 'custom']}
-        />
-      </Card>
+      <PeriodPicker
+        value={period}
+        onChange={setPeriod}
+        presets={['all', 'this_month', 'last_month', 'this_year', 'last_year', 'custom']}
+      />
 
       <Grid columns={{minWidth: 200, repeat: 'fit'}} gap={4}>
         <Metric
